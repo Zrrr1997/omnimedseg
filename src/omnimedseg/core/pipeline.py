@@ -5,6 +5,7 @@ download, extraction, conversion, and validation.
 """
 
 from omnimedseg.core.paths import data_root
+import hashlib
 import os
 import shutil
 import logging
@@ -41,6 +42,30 @@ def _has_raw_files(dataset_dir: str) -> bool:
     return False
 
 
+def _sha256(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for block in iter(lambda: f.read(1 << 20), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _verify_checksums(dataset: str, dataset_dir: str, expected: Dict[str, str]) -> None:
+    """Check downloaded files against the card's sha256 values; delete and fail on a mismatch."""
+    for filename, sha in expected.items():
+        path = os.path.join(dataset_dir, filename)
+        if not os.path.isfile(path):
+            raise DownloadError(f"{dataset}: expected file {filename} was not downloaded to {dataset_dir}")
+        actual = _sha256(path)
+        if actual != sha.lower():
+            os.remove(path)
+            raise DownloadError(
+                f"{dataset}: checksum mismatch for {filename} (expected {sha}, got {actual}); "
+                f"the file was deleted"
+            )
+        logger.info(f"{dataset}: checksum of {filename} OK")
+
+
 def _download(dataset: str, modality: str, filter_pattern, new_folder: bool) -> None:
     dataset_dir = os.path.join(data_root(), modality, dataset)
     card = get_card(dataset)
@@ -48,6 +73,7 @@ def _download(dataset: str, modality: str, filter_pattern, new_folder: bool) -> 
     if card.download.method == "manual":
         if _has_raw_files(dataset_dir):
             logger.info(f"{dataset} is a manual download; using the files in {dataset_dir}")
+            _verify_checksums(dataset, dataset_dir, card.download.sha256)
             extract_all_zips(dataset_dir, dataset, filter_pattern=filter_pattern, new_folder=new_folder)
             return
         raise ManualDownloadRequired(
@@ -75,6 +101,7 @@ def _download(dataset: str, modality: str, filter_pattern, new_folder: bool) -> 
             f"Download of {dataset} produced no files in {dataset_dir}. "
             f"Check the log above; the source URL may have changed: {', '.join(card.download.urls)}"
         )
+    _verify_checksums(dataset, dataset_dir, card.download.sha256)
 
 
 def _check_converted(dataset: str, converted_path: str) -> None:
