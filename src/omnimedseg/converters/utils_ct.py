@@ -83,25 +83,50 @@ def convert_mhd_raw_to_nifti(mhd_path, output_path=None, label_classes=None, lab
 
 
 
-def convert_nrrd_nii(nrrd_path, flip=False):
-    # Load NRRD file
+# Sign that turns a step along a NRRD world axis into NIfTI's right/anterior/superior direction.
+_NRRD_AXES = {
+    'right': (0, 1), 'left': (0, -1),
+    'anterior': (1, 1), 'posterior': (1, -1),
+    'superior': (2, 1), 'inferior': (2, -1),
+}
+
+
+def _nrrd_to_ras(space):
+    """3x3 matrix from a NRRD world space ('left-posterior-superior' or 'LPS') to NIfTI's RAS."""
+    words = (space or 'left-posterior-superior').lower()  # unnamed: LPS, as ITK reads it
+    words = words.split('-') if '-' in words else [w for c in words for w in _NRRD_AXES if w[0] == c]
+    if len(words) != 3 or {_NRRD_AXES[w][0] for w in words if w in _NRRD_AXES} != {0, 1, 2}:
+        raise ValueError(f"unsupported NRRD space {space!r}")
+    matrix = np.zeros((3, 3))
+    for column, word in enumerate(words):
+        row, sign = _NRRD_AXES[word]
+        matrix[row, column] = sign
+    return matrix
+
+
+def convert_nrrd_nii(nrrd_path):
+    """Load a 3D NRRD file as a NIfTI image with the same voxels and the same position in the body.
+
+    NRRD files name their world space, usually left-posterior-superior; NIfTI is always
+    right-anterior-superior, so the affine has to be converted.
+    """
     data, header = nrrd.read(nrrd_path)
+    if data.ndim != 3:
+        raise ValueError(f"expected a 3D NRRD file, got shape {data.shape}: {nrrd_path}")
 
-    # Extract affine if available (otherwise use identity)
-    # NRRD doesn't always store affine explicitly, so we try to construct it
-    if 'space directions' in header and 'space origin' in header:
-        spacing = np.array(header['space directions'])
-        origin = np.array(header['space origin'])
-        affine = np.eye(4)
-        affine[:3, :3] = spacing
-        affine[:3, 3] = origin
-
+    # One row per voxel axis; a NIfTI affine has one column per voxel axis.
+    if header.get('space directions') is not None:
+        directions = np.array(header['space directions'], dtype=float)
     else:
-        affine = np.eye(4)  # default to identity if metadata is missing
-    # Create a NIfTI image
-    nii = nib.Nifti1Image(data, affine)
+        directions = np.diag(np.array(header.get('spacings', np.ones(3)), dtype=float))
+    origin = np.array(header.get('space origin', np.zeros(3)), dtype=float)
 
-    return nii
+    to_ras = _nrrd_to_ras(header.get('space'))
+    affine = np.eye(4)
+    affine[:3, :3] = to_ras @ directions.T
+    affine[:3, 3] = to_ras @ origin
+    return nib.Nifti1Image(data, affine)
+
 
 def unzip_single_tcia_folder(file, extracted_base):
     zip_file = os.path.join(file, f'{os.path.basename(file)}.zip')
