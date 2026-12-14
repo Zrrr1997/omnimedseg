@@ -19,7 +19,7 @@ def convert_ccagt():
         7: 'white_blood_cell'
     }
     all_labels = list(label_names.values())
-    ensure_directories(converted_path, all_labels + ['images'])
+    ensure_directories(converted_path, all_labels)
 
     extracted_base = os.path.join(data_root(), 'Microscopy', 'CCAGT', 'extracted', 'wg4bpm33hj-2', 'images')
     extract_archives(extracted_base)

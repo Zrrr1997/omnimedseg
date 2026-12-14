@@ -1,8 +1,15 @@
 from omnimedseg.core.paths import data_root
-import os 
+import os
 import cv2
 from tqdm import tqdm
 from omnimedseg.utils.dataset_utils import *
+
+# Raw image folder -> folder with its vessel segmentations (<stem>_SEG.png).
+LABEL_DIRS = {
+    '1_HEALTHY YOUNG_RAW_GOOD_QUALITY': '2_HEALTHY YOUNG SEGMENTED',
+    '4_HEALTHY OLD RAW_GOOD QUALITY': '5_HEALTHY OLD SEGMENTED',
+}
+
 
 def convert_trend():
     converted_path = os.path.join(data_root(), 'Fundus', 'TREND', 'converted')
@@ -10,18 +17,24 @@ def convert_trend():
     idx = 0
     filename_map = {}
     extracted_base = os.path.join(data_root(), 'Fundus', 'TREND', 'extracted')
-    image_paths = [os.path.join(extracted_base, f) for f in os.listdir(os.path.join(extracted_base)) if ('1_HEALTHY' in f or '4_HEALTHY' in f) and '.zip' not in f]
 
-    for path in image_paths:
-        image_files = [os.path.join(path, el) for el in os.listdir(path)]
-        for image_file in tqdm(sorted(image_files), desc="Processing TREND images"):
-            filename = f"{idx:06d}.png"
+    for image_dir, label_dir in LABEL_DIRS.items():
+        image_path = os.path.join(extracted_base, image_dir)
+        label_path = os.path.join(extracted_base, label_dir)
+        for d in (image_path, label_path):
+            if not os.path.isdir(d):
+                raise FileNotFoundError(f"TREND folder missing: {d} (was its zip downloaded and extracted?)")
+        for name in tqdm(sorted(os.listdir(image_path)), desc=f"Processing TREND {image_dir}"):
+            image_file = os.path.join(image_path, name)
+            label_file = os.path.join(label_path, os.path.splitext(name)[0] + '_SEG.png')
             img = cv2.imread(image_file)
-            label_file = image_file.replace('1_HEALTHY YOUNG_RAW_GOOD_QUALITY', '2_HEALTHY YOUNG SEGMENTED')
-            label_file = label_file.replace('4_HEALTHY OLD RAW_GOOD QUALITY', '5_HEALTHY OLD SEGMENTED')
-            label_file = label_file.replace('.tif', '_SEG.png')
             label = cv2.imread(label_file)
+            if img is None:
+                raise ValueError(f"cannot read TREND image {image_file}")
+            if label is None:
+                raise FileNotFoundError(f"TREND mask missing or unreadable: {label_file}")
 
+            filename = f"{idx:06d}.png"
             cv2.imwrite(os.path.join(converted_path, 'images', filename), img)
             cv2.imwrite(os.path.join(converted_path, 'labels', 'vessels', filename), label)
             filename_map[filename] = {'image': image_file, 'vessels': label_file}
