@@ -177,3 +177,29 @@ def test_datasetninja_archive_link_is_read_from_the_page():
     page = f'<a href="{link}">Download</a> ... [link]({link})\\n\\nAs ...'
     assert datasetninja_tar_url(page) == link
     assert datasetninja_tar_url('<html>no archive here</html>') is None
+
+
+@pytest.mark.parametrize("url, expected", [
+    ("https://cecas.clemson.edu/~ahoover/stare/probing/stare-images.tar", True),
+    ("https://datasets.simula.no/downloads/kvasir-seg.zip", True),
+    ("https://zenodo.org/records/1/files/a.zip?download=1", False),
+    ("https://evil.example/cecas.clemson.edu/a.zip", False),
+])
+def test_ssl_verification_is_skipped_only_for_listed_hosts(url, expected):
+    assert dd.skips_ssl_verification(url) is expected
+
+
+def test_generic_download_failure_raises(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_download(url, dest_path, name, user_agent=None, verify_ssl=True, part=''):
+        seen['verify_ssl'] = verify_ssl
+        return None
+
+    monkeypatch.setattr(dd, "download_file", fake_download)
+    with pytest.raises(dd.DownloadError):
+        dd.SourceDispatcher._generic_download(
+            "STARE", "https://cecas.clemson.edu/~ahoover/stare/probing/labels-ah.tar",
+            str(tmp_path), "other", None, False)
+    assert seen['verify_ssl'] is False
+

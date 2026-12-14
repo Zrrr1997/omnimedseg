@@ -1,9 +1,10 @@
 name: DDTI
 modality: Ultrasound
 download:
-  method: auto
+  method: manual
   urls:
   - http://cimalab.unal.edu.co/applications/thyroid/thyroid.zip
+  instructions: The original DDTI download (http://cimalab.unal.edu.co/applications/thyroid/thyroid.zip) is offline and the project page no longer links to the data. Obtain thyroid.zip (Pedraza et al., SPIE 9287, 2015) and place it at datasets/Ultrasound/DDTI/thyroid.zip
 extract:
   filter_patterns: []
   new_folder: false

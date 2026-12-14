@@ -1,9 +1,10 @@
 name: CHASEDB
 modality: Fundus
 download:
-  method: auto
+  method: manual
   urls:
   - https://researchinnovation.kingston.ac.uk/files/40659508/CHASEDB1.zip
+  instructions: Kingston serves CHASEDB1.zip behind a Cloudflare browser check, so it cannot be fetched by script. Open https://researchinnovation.kingston.ac.uk/en/datasets/chasedb1-retinal-vessel-reference-dataset-4/ in a browser, download CHASEDB1.zip and place it at datasets/Fundus/CHASEDB/CHASEDB1.zip
 extract:
   filter_patterns: []
   new_folder: false

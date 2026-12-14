@@ -29,6 +29,21 @@ FIGSHARE_API_URL = 'https://api.figshare.com/v2'
 # HELPER FUNCTIONS
 # ============================================================================
 
+# Hosts whose certificate chain does not validate (expired or missing
+# intermediate certificates). Downloads from these skip verification.
+INSECURE_SSL_HOSTS = {
+    'cecas.clemson.edu',                # STARE
+    'cs.adelaide.edu.au',               # ISBI 2014 cervical cytology
+    'datasets.simula.no',               # KVASIR
+    'www.cg.informatik.uni-siegen.de',  # SPINE
+}
+
+
+def skips_ssl_verification(url):
+    """True if url is on a host listed in INSECURE_SSL_HOSTS."""
+    return urlparse(url).hostname in INSECURE_SSL_HOSTS
+
+
 def download_file(url, dest_path, name, user_agent=None, verify_ssl=True, part=''):
     try:
         print(f"Downloading {name} -> {dest_path}")
@@ -965,7 +980,6 @@ class DatasetRegistry:
         'INTRARETINAL_CYSTOID_FLUID': handle_datasetninja,
         'NEVUS': handle_datasetninja,
         'TEETH_SEG': handle_datasetninja,
-        'BCN20000': '_handle_bcn20000',
         'ORVS': '_handle_orvs',
     }
     
@@ -983,10 +997,6 @@ class DatasetRegistry:
             return True
         return False
 
-    @staticmethod
-    def _handle_bcn20000(dest_folder):
-        os.system('isic image download --collections 249 datasets/Dermoscopy/BCN20000')
-    
     @staticmethod
     def _handle_orvs(dest_folder):
         if 'ORVS' in dest_folder:
@@ -1056,11 +1066,6 @@ class SourceDispatcher:
     def _generic_download(name, url, dest_folder, source, filter_pattern, new_folder):
         """Generic download for unknown sources."""
         user_agent = "Mozilla/5.0" if source == "mendeley" else None
-        verify_ssl = False if (isinstance(url, str) and ('weiss-develop' in url or 'isbi14' in url or name == 'SPINE' or name == 'BUSI' or 'KVASIR' in name)) else True
-        
-        if not verify_ssl:
-            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-        
         urls = url if isinstance(url, list) else [url]
         filenames = get_filename_from_url(url, name, source)
         
@@ -1072,8 +1077,11 @@ class SourceDispatcher:
                 print(f"{name} already downloaded ({dest_path}), skipping")
                 continue
             
+            verify_ssl = not skips_ssl_verification(u)
+            if not verify_ssl:
+                urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
             if not download_file(u, dest_path, name, user_agent=user_agent, verify_ssl=verify_ssl, part=part_msg):
-                return
+                raise DownloadError(f"{name}: download from {u} failed")
         
         # Extract archives
         if os.path.exists(os.path.join(dest_folder, 'converted')):
