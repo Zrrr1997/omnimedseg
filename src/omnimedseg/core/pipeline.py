@@ -53,6 +53,10 @@ def _download(dataset: str, modality: str, filter_pattern, new_folder: bool) -> 
             f"(with the current data root, the folder is: {os.path.abspath(dataset_dir)})"
         )
 
+    if os.path.isdir(os.path.join(dataset_dir, 'converted')):
+        logger.info(f"{dataset} is already converted; skipping download")
+        return
+
     logger.info(f"Downloading {dataset}")
     download_dataset(
         dataset,

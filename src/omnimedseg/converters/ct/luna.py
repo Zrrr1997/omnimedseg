@@ -1,5 +1,6 @@
 from omnimedseg.core.paths import data_root
 import os
+import re
 import numpy as np
 from tqdm import tqdm
 from concurrent.futures import ProcessPoolExecutor
@@ -14,22 +15,27 @@ def convert_luna():
     ensure_directories(converted_path, label_classes)
 
     extracted_base = os.path.join(data_root(), 'CT', 'LUNA', 'extracted')
-    for i in np.arange(0, 2):
-        for zip_file in os.listdir(os.path.join(extracted_base, f'files-archive_{i}')):
-            if '.zip' not in zip_file:
-                continue
-            if not is_unzipped(os.path.join(extracted_base, f'files-archive_{i}'), os.path.join(extracted_base, f'files-archive_{i}', zip_file)):
-                unzip_file(os.path.join(extracted_base, f'files-archive_{i}', zip_file), extract_to=os.path.join(extracted_base, f'files-archive_{i}'))
-    image_paths = []
-    for i in range(0, 7):
-        subset_path = os.path.join(extracted_base, 'files-archive_0', f'subset{i}')
-        image_paths += [os.path.join(subset_path, f) for f in os.listdir(subset_path) if f.endswith('.mhd')]
-    for i in range(7, 10):
-        subset_path = os.path.join(extracted_base, 'files-archive_1', f'subset{i}')
-        image_paths += [os.path.join(subset_path, f) for f in os.listdir(subset_path) if f.endswith('.mhd')]
+    # Unzip archives nested inside the downloaded ones (if any), next to where they are.
+    for root, _, files in os.walk(extracted_base):
+        for zip_file in files:
+            if zip_file.endswith('.zip') and not is_unzipped(root, os.path.join(root, zip_file)):
+                unzip_file(os.path.join(root, zip_file), extract_to=root)
 
+    # subset0..subset9 hold the CT scans, seg-lungs-LUNA16 the lung masks (same file names).
+    image_paths, label_dir = [], None
+    for root, _, files in os.walk(extracted_base):
+        mhd = sorted(f for f in files if f.endswith('.mhd'))
+        if not mhd:
+            continue
+        if os.path.basename(root) == 'seg-lungs-LUNA16':
+            label_dir = root
+        elif re.fullmatch(r'subset\d', os.path.basename(root)):
+            image_paths += [os.path.join(root, f) for f in mhd]
+    if label_dir is None:
+        raise FileNotFoundError(f"seg-lungs-LUNA16 not found under {extracted_base}")
+    image_paths.sort(key=lambda f: (os.path.basename(os.path.dirname(f)), os.path.basename(f)))
 
-    args_list = [(file, idx, converted_path, label_classes) for idx, file in enumerate(image_paths)]
+    args_list = [(file, idx, converted_path, label_classes, label_dir) for idx, file in enumerate(image_paths)]
 
     filename_map = {}
     with ProcessPoolExecutor() as executor:
@@ -39,14 +45,12 @@ def convert_luna():
     save_mapping(converted_path, filename_map)
 
 def process_luna_case(args):
-    file, idx, converted_path, label_classes = args
+    file, idx, converted_path, label_classes, label_dir = args
     label_indices = [3, 4, 5]
 
     filename = f"{idx:06d}.nii.gz"
     convert_mhd_raw_to_nifti(file, os.path.join(converted_path, 'images', filename))
-    label_file = file.replace('files-archive_1', 'files-archive_0')
-    for i in range(0, 10):
-        label_file = label_file.replace(f'subset{i}', 'seg-lungs-LUNA16')
+    label_file = os.path.join(label_dir, os.path.basename(file))
 
 
     convert_mhd_raw_to_nifti(label_file, os.path.join(converted_path, 'labels', 'temp', filename), label_classes=label_classes, label_indices=label_indices)
