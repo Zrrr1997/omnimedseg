@@ -368,6 +368,9 @@ def process_nifti_case(file, idx, name, converted_path, label_substring, label_n
             except FileNotFoundError:
                 pass
 
+    # No segmentation matched any image's shape: nothing was written, so no map entry either.
+    if not os.path.exists(os.path.join(converted_path, 'images', filename)):
+        return None
     return (filename, temp_dict)
 
 
@@ -674,7 +677,7 @@ def align_label_to_image(image_path, label_path, aligned_label_path):
     # Load label and IMMEDIATELY force it to use image's geometry
     label = nib.load(label_path)
     if len(label.shape) == 4:
-        label_data = label_data[..., 0]
+        label_data = label.get_fdata()[..., 0]
     else:
         label_data = label.get_fdata()
     

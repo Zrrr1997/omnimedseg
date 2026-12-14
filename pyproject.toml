@@ -25,6 +25,7 @@ dependencies = [
     "numpy>=1.24",
     "scipy>=1.10",
     "pandas>=2.0",
+    "openpyxl>=3.1",  # pandas.read_excel (HCC_TACE_SEG)
     "opencv-python>=4.8",
     "Pillow>=10.0",
     "scikit-image>=0.21",
@@ -57,7 +58,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Only needed for datasets hosted on datasetninja.com (INTRARETINAL_CYSTOID_FLUID); pulls in supervisely.
+# Only needed for datasets hosted on datasetninja.com (INTRARETINAL_CYSTOID_FLUID, NEVUS, TEETH_SEG);
+# pulls in supervisely. Install with: pip install "omnimedseg[datasetninja]"
 datasetninja = ["dataset-tools"]
 dev = ["pytest>=8.0"]
 

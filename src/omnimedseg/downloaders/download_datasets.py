@@ -1,4 +1,6 @@
+from omnimedseg.core.errors import DownloadError
 from omnimedseg.core.paths import data_root
+import logging
 import os
 from urllib.parse import urlparse, unquote
 from tqdm import tqdm
@@ -17,6 +19,8 @@ from pathlib import Path
 import re
 import time
 import undetected_chromedriver as uc
+
+logger = logging.getLogger(__name__)
 
 FIGSHARE_API_URL = 'https://api.figshare.com/v2'
 
@@ -164,17 +168,14 @@ def extract_all_zips(dest_folder, name, filter_pattern=None, new_folder=False):
 
     for zip_file in zip_files:
         zip_path = os.path.join(dest_folder, zip_file)
-        if is_unzipped(extract_path, zip_path):
+        # With new_folder, each archive goes to extracted/<archive name without extension>/.
+        target = os.path.join(extract_path, zip_file.split('.')[0]) if new_folder else extract_path
+        if is_unzipped(target, zip_path):
             print(f"{zip_file} from {name} already unzipped.")
         else:
             filter_pattern_ = None if 'CHAKSU' in dest_folder else filter_pattern
-            if new_folder and name != 'VESSEL12' and name != 'MEDSEG_VENTRICLES' and name != 'PROMISE12':
-                extract_path_ = os.path.join(extract_path, os.path.basename(zip_file).split('.')[0])
-                os.makedirs(extract_path_, exist_ok=True)
-                unzip_file(zip_path, extract_to=extract_path_, filter_pattern=filter_pattern_)
-            else:
-                os.makedirs(extract_path, exist_ok=True)
-                unzip_file(zip_path, extract_to=extract_path, filter_pattern=filter_pattern_)
+            os.makedirs(target, exist_ok=True)
+            unzip_file(zip_path, extract_to=target, filter_pattern=filter_pattern_)
 
     # Handle inner zip/rar files too
     inner_zip_files = [f for f in os.listdir(extract_path) if is_compressed_file(os.path.join(extract_path, f))]
@@ -226,73 +227,8 @@ def already_downloaded(dest_folder):
 
 
 def handle_tcia(name, url, dest_folder):
-    os.makedirs(dest_folder, exist_ok=True)
-    print(f"Downloading {name}...")
-
-    # Check if URL is a .tcia manifest file
-    if url.endswith('.tcia'):
-        if 'datasets' in url:
-            file_path = url
-        else:
-            file_name = url.split('/')[-1]
-            file_path = os.path.join(dest_folder, file_name)
-
-            # Download the .tcia manifest file
-            print(f"Detected .tcia manifest file. Downloading {file_name} ...")
-            response = requests.get(url, timeout=30)
-            if response.status_code == 200:
-                with open(file_path, 'wb') as f:
-                    f.write(response.content)
-                print(f"Manifest downloaded to {file_path}")
-            else:
-                raise Exception(f"Failed to download manifest: HTTP {response.status_code}")
-
-        # Parse manifest to get series UIDs
-        with open(file_path, 'r') as f:
-            series_uids = [line.strip() for line in f if '1.' in line]
-
-    else:
-        # Assume this is a TCIA collection name
-        collection_name = url.rstrip('/').split('/')[-1]
-        print(f"Fetching series list from collection: {collection_name} ...")
-        if 'ct-colonography' in collection_name:
-            collection_name = 'ct colonography'
-        series_list = nbia.getSeries(collection_name)
-        series_uids = [s['SeriesInstanceUID'] for s in series_list]
-
-    def download_series(series_uid):
-        try:
-
-            os.makedirs(os.path.join(dest_folder, 'compressed', f"{series_uid}"), exist_ok=True)
-            zip_path = os.path.join(dest_folder, 'compressed', f"{series_uid}", f"{series_uid}.zip")
-            if os.path.exists(zip_path):
-                return  # Skip if already downloaded
-
-            #api_url = "https://services.cancerimagingarchive.net/services/v4/TCIA/query/getImage"
-            api_url = "https://services.cancerimagingarchive.net/nbia-api/services/v1/getImage"
-            if 'NCI_ISBI' in name:
-                api_url = "https://public.cancerimagingarchive.net/nbia-api/services/v1/getImage"
-
-            params = {"SeriesInstanceUID": series_uid}
-
-            response = requests.get(api_url, params=params, stream=True, timeout=480)
-            if response.status_code == 200:
-                with open(zip_path, 'wb') as f:
-                    for chunk in response.iter_content(chunk_size=8192):
-                        f.write(chunk)
-            else:
-                tqdm.write(f"[{series_uid}] Failed — HTTP {response.status_code}")
-                os.remove(zip_path)
-        except Exception as e:
-            tqdm.write(f"[{series_uid}] Error: {e}")
-
-    num_workers = min(multiprocessing.cpu_count(), 8)
-    print(f"Downloading {len(series_uids)} series with {num_workers} workers...")
-
-    with ThreadPoolExecutor(max_workers=num_workers) as executor:
-        list(tqdm(executor.map(download_series, series_uids), total=len(series_uids), desc="Downloading"))
-
-    print("All downloads complete.")
+    """Download a TCIA collection or .tcia manifest (used when a downloaded file turns out to be a manifest)."""
+    TCIASeriesHandler(name, url, dest_folder).process()
 
 
 def handle_kits19(dest_folder):
@@ -336,14 +272,25 @@ def get_chrome_version():
 
 
 def handle_resect(dest_folder, user_agent=None, verify_ssl=True):
-    os.makedirs(os.path.join(dest_folder, 'extracted'), exist_ok=True)
-    download_file('https://files.de-1.osf.io/v1/resources/jv8bk/providers/osfstorage/?zip=', os.path.join(dest_folder, 'RESECT_OSF.zip'), 'RESECT')
+    """RESECT: tumor segmentations from OSF (one zip) plus the FLAIR/T1 volumes, one file per case."""
+    extracted = os.path.join(dest_folder, 'extracted')
+    os.makedirs(extracted, exist_ok=True)
+
+    osf_zip = os.path.join(dest_folder, 'RESECT_OSF.zip')
+    if not os.path.exists(osf_zip):
+        download_file('https://files.de-1.osf.io/v1/resources/jv8bk/providers/osfstorage/?zip=', osf_zip, 'RESECT')
+    # The pipeline only extracts when extracted/ does not exist yet, so unpack the segmentations here.
+    if os.path.exists(osf_zip) and not os.path.isdir(os.path.join(extracted, 'RESECT-Segmentation')):
+        unzip_file(osf_zip, extract_to=extracted)
+
     base_url = 'https://ns9999k.webs.sigma2.no/10.11582_2017.00004/RESECT/NIFTI'
     for i in range(1, 28):
         if i in [9, 10, 20, 22]:
             continue
-        download_file(f'{base_url}/Case{i}/MRI/Case{i}-FLAIR.nii.gz', os.path.join(dest_folder, 'extracted', f'Case{i}-FLAIR.nii.gz'), 'RESECT')
-        download_file(f'{base_url}/Case{i}/MRI/Case{i}-T1.nii.gz', os.path.join(dest_folder, 'extracted', f'Case{i}-T1.nii.gz'), 'RESECT')
+        for seq in ('FLAIR', 'T1'):
+            dest = os.path.join(extracted, f'Case{i}-{seq}.nii.gz')
+            if not os.path.exists(dest):
+                download_file(f'{base_url}/Case{i}/MRI/Case{i}-{seq}.nii.gz', dest, 'RESECT')
 
 
 def url_filename(url):
@@ -661,7 +608,14 @@ class TCIASeriesHandler(SourceHandler):
                 raise Exception(f"Failed to download manifest: HTTP {response.status_code}")
         
         with open(file_path, 'r') as f:
-            return [line.strip() for line in f if '1.' in line]
+            return self._parse_manifest(f)
+
+    _UID_RE = re.compile(r'^\d+(?:\.\d+)+$')
+
+    @classmethod
+    def _parse_manifest(cls, lines):
+        """Series UIDs listed in a .tcia manifest; header lines such as databasketId=manifest-....tcia are skipped."""
+        return [line.strip() for line in lines if cls._UID_RE.match(line.strip())]
     
     def _get_uids_from_collection(self):
         """Get UIDs from a TCIA collection name."""
@@ -673,39 +627,70 @@ class TCIASeriesHandler(SourceHandler):
         series_list = nbia.getSeries(collection_name)
         return [s['SeriesInstanceUID'] for s in series_list]
     
+    RETRIES = 2
+    # TCIA permanently refuses some series (HTTP 400). Up to this share of missing series only warns.
+    MAX_MISSING_FRACTION = 0.05
+
     def _download_series(self, series_uids):
-        """Download multiple series with multithreading."""
+        """Download all series (multithreaded), retrying failures.
+
+        If some series still fail, warns and lists them in missing_series.txt when they are at most
+        MAX_MISSING_FRACTION of the collection, and raises DownloadError otherwise.
+        """
+        api_url = "https://services.cancerimagingarchive.net/nbia-api/services/v1/getImage"
+        if 'NCI_ISBI' in self.name:
+            api_url = "https://public.cancerimagingarchive.net/nbia-api/services/v1/getImage"
+
         def download_series(series_uid):
+            """Returns True if the series is (now) on disk."""
+            series_dir = os.path.join(self.dest_folder, 'compressed', series_uid)
+            zip_path = os.path.join(series_dir, f"{series_uid}.zip")
+            if os.path.exists(zip_path):
+                return True
+            os.makedirs(series_dir, exist_ok=True)
+            part_path = zip_path + '.incomplete'  # not '.part': extraction treats that as an archive
             try:
-                os.makedirs(os.path.join(self.dest_folder, 'compressed', f"{series_uid}"), exist_ok=True)
-                zip_path = os.path.join(self.dest_folder, 'compressed', f"{series_uid}", f"{series_uid}.zip")
-                
-                if os.path.exists(zip_path):
-                    return
-                
-                api_url = "https://services.cancerimagingarchive.net/nbia-api/services/v1/getImage"
-                if 'NCI_ISBI' in self.name:
-                    api_url = "https://public.cancerimagingarchive.net/nbia-api/services/v1/getImage"
-                
-                params = {"SeriesInstanceUID": series_uid}
-                response = requests.get(api_url, params=params, stream=True, timeout=480)
-                
-                if response.status_code == 200:
-                    with open(zip_path, 'wb') as f:
-                        for chunk in response.iter_content(chunk_size=8192):
+                with requests.get(api_url, params={"SeriesInstanceUID": series_uid}, stream=True, timeout=480) as r:
+                    if r.status_code != 200:
+                        tqdm.write(f"[{series_uid}] failed: HTTP {r.status_code}")
+                        return False
+                    with open(part_path, 'wb') as f:
+                        for chunk in r.iter_content(chunk_size=1 << 20):
                             f.write(chunk)
-                else:
-                    tqdm.write(f"[{series_uid}] Failed — HTTP {response.status_code}")
-                    if os.path.exists(zip_path):
-                        os.remove(zip_path)
+                # Only a complete download gets the final name, so an interrupted one is retried next time.
+                os.replace(part_path, zip_path)
+                return True
             except Exception as e:
-                tqdm.write(f"[{series_uid}] Error: {e}")
-        
+                tqdm.write(f"[{series_uid}] error: {e}")
+                if os.path.exists(part_path):
+                    os.remove(part_path)
+                return False
+
         num_workers = min(multiprocessing.cpu_count(), 8)
-        print(f"Downloading {len(series_uids)} series with {num_workers} workers...")
-        
-        with ThreadPoolExecutor(max_workers=num_workers) as executor:
-            list(tqdm(executor.map(download_series, series_uids), total=len(series_uids), desc="Downloading"))
+        pending = list(series_uids)
+        for attempt in range(1 + self.RETRIES):
+            if attempt:
+                print(f"Retrying {len(pending)} failed series (attempt {attempt + 1} of {1 + self.RETRIES})...")
+            else:
+                print(f"Downloading {len(pending)} series with {num_workers} workers...")
+            with ThreadPoolExecutor(max_workers=num_workers) as executor:
+                ok = list(tqdm(executor.map(download_series, pending), total=len(pending), desc="Downloading"))
+            pending = [uid for uid, done in zip(pending, ok) if not done]
+            if not pending:
+                return
+        if len(pending) <= self.MAX_MISSING_FRACTION * len(series_uids):
+            missing_path = os.path.join(self.dest_folder, 'missing_series.txt')
+            with open(missing_path, 'w') as f:
+                f.write('\n'.join(pending) + '\n')
+            logger.warning(
+                f"{len(pending)} of {len(series_uids)} TCIA series of {self.name} could not be downloaded "
+                f"and are left out (listed in {missing_path}). Run the download again to retry them."
+            )
+            return
+        raise DownloadError(
+            f"{len(pending)} of {len(series_uids)} TCIA series of {self.name} could not be downloaded "
+            f"(e.g. {pending[0]}). Run the download again to retry them; series already downloaded are kept."
+        )
 
 
 class GDriveHandler(SourceHandler):

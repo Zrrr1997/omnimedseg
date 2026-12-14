@@ -1,11 +1,12 @@
 """Pipeline safety: failures are reported, raw data is never lost, partial output never looks finished."""
 
+import json
 import os
 
 import pytest
 
 from omnimedseg.core import pipeline
-from omnimedseg.core.errors import DownloadError, ManualDownloadRequired, PipelineError
+from omnimedseg.core.errors import ConversionError, DownloadError, ManualDownloadRequired, PipelineError
 
 
 @pytest.fixture
@@ -20,6 +21,18 @@ def _make_raw(workdir, modality="Fundus", name="HRF"):
     extracted.mkdir(parents=True)
     (extracted / "image.png").write_bytes(b"not-empty")
     return extracted
+
+
+def _write_output(converted, n_images=1, n_labels=1, n_map=None):
+    """A minimal converted dataset: images/, labels/<class>/ and filename_map.json."""
+    (converted / "images").mkdir(parents=True, exist_ok=True)
+    (converted / "labels" / "vessel").mkdir(parents=True, exist_ok=True)
+    for i in range(n_images):
+        (converted / "images" / f"{i:06d}.png").write_bytes(b"img")
+    for i in range(n_labels):
+        (converted / "labels" / "vessel" / f"{i:06d}.png").write_bytes(b"lbl")
+    n_map = n_images if n_map is None else n_map
+    (converted / "filename_map.json").write_text(json.dumps({f"{i:06d}.png": {} for i in range(n_map)}))
 
 
 def test_failing_converter_keeps_raw_data_and_moves_partial_output(workdir, monkeypatch):
@@ -53,7 +66,7 @@ def test_successful_conversion_removes_raw_and_stale_failed_output(workdir, monk
     extracted = _make_raw(workdir)
     ds = workdir / "datasets" / "Fundus" / "HRF"
     (ds / "converted.failed").mkdir()
-    monkeypatch.setattr(pipeline, "convert_dataset", lambda m, d: (ds / "converted").mkdir())
+    monkeypatch.setattr(pipeline, "convert_dataset", lambda m, d: _write_output(ds / "converted"))
 
     pipeline.process_datasets(["HRF"], "Fundus", convert=True)
     assert (ds / "converted").is_dir()
@@ -68,7 +81,7 @@ def test_one_failure_does_not_stop_other_datasets(workdir, monkeypatch):
         if dataset == "HRF":
             raise RuntimeError("boom")
         done.append(dataset)
-        (workdir / "datasets" / modality / dataset / "converted").mkdir(parents=True)
+        _write_output(workdir / "datasets" / modality / dataset / "converted")
 
     _make_raw(workdir, name="HRF")
     _make_raw(workdir, name="STARE")
@@ -161,3 +174,35 @@ def test_template_converter_fails_cleanly_and_keeps_raw_data(workdir):
         pipeline.process_datasets(["OASBUD"], "Ultrasound", convert=True)
     assert isinstance(exc.value.failures["OASBUD"], NotImplementedError)
     assert raw.is_dir()
+
+
+@pytest.mark.parametrize("n_images, n_labels", [(0, 0), (3, 0)])
+def test_empty_conversion_is_an_error(workdir, monkeypatch, n_images, n_labels):
+    """A converter that finds nothing (wrong raw layout) must not be reported as a success."""
+    extracted = _make_raw(workdir)
+    ds = workdir / "datasets" / "Fundus" / "HRF"
+    monkeypatch.setattr(pipeline, "convert_dataset", lambda m, d: _write_output(ds / "converted", n_images, n_labels))
+    with pytest.raises(PipelineError) as exc:
+        pipeline.process_datasets(["HRF"], "Fundus", convert=True)
+    assert isinstance(exc.value.failures["HRF"], ConversionError)
+    assert extracted.is_dir(), "raw data must be kept for inspection"
+    assert not (ds / "converted").exists()
+    assert (ds / "converted.failed").is_dir()
+
+
+def test_filename_map_mismatch_only_warns(workdir, monkeypatch, caplog):
+    _make_raw(workdir)
+    ds = workdir / "datasets" / "Fundus" / "HRF"
+    monkeypatch.setattr(pipeline, "convert_dataset", lambda m, d: _write_output(ds / "converted", 3, 3, n_map=4))
+    pipeline.process_datasets(["HRF"], "Fundus", convert=True)
+    assert (ds / "converted").is_dir()
+    assert "4 entries for 3 images" in caplog.text
+
+
+def test_existing_conversion_skips_download(workdir, monkeypatch):
+    ds = workdir / "datasets" / "Fundus" / "HRF"
+    _write_output(ds / "converted")
+    called = []
+    monkeypatch.setattr(pipeline, "download_dataset", lambda *a, **k: called.append(a))
+    pipeline.process_datasets(["HRF"], "Fundus", download=True)
+    assert called == []
