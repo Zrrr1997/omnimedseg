@@ -2,6 +2,7 @@ from omnimedseg.core.paths import data_root
 from omnimedseg.core.workers import worker_count
 import os 
 import cv2
+import numpy as np
 from tqdm import tqdm
 from omnimedseg.utils.dataset_utils import *
 from omnimedseg.converters.utils_dermoscopy import *
@@ -17,7 +18,10 @@ def process_file(idx, file, converted_path):
         'extracted/', 
         'extracted/HAM10000_segmentations_lesion_tschandl/'
     ).replace('.jpg', '_segmentation.png')
-    label = cv2.imread(label_file)
+    label = cv2.imread(label_file, cv2.IMREAD_GRAYSCALE)
+    if image is None or label is None:
+        raise FileNotFoundError(f"HAM_10000: missing image or mask for {file}")
+    label = ((label > 0) * 255).astype(np.uint8)
 
     cv2.imwrite(os.path.join(converted_path, 'images', filename), image)
     cv2.imwrite(os.path.join(converted_path, 'labels', 'lesion', filename), label)
@@ -42,12 +46,8 @@ def convert_ham_10000(workers=None):
         }
 
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing HAM_10000"):
-            try:
-                filename, mapping = future.result()
-                filename_map[filename] = mapping
-            except Exception as e:
-                idx, file = futures[future]
-                tqdm.write(f"Failed {file}: {e}")
+            filename, mapping = future.result()
+            filename_map[filename] = mapping
 
     save_mapping(converted_path, filename_map)
     print(f"Done. Processed {len(filename_map)} images.")

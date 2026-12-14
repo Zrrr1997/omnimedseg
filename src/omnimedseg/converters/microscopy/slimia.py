@@ -64,8 +64,9 @@ def convert_slimia():
                 'spheroid': label_file,
             }, None, None
         except Exception as e:
-            return idx_filename, None, f"Error: {file}", str(e)
+            raise RuntimeError(f"SLIMIA: failed to convert {file}") from e
 
+    without_mask = []
     with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_file, file) for file in image_files]
 
@@ -73,12 +74,16 @@ def convert_slimia():
             idx_filename, entry, missing_file, error = future.result()
             if entry:
                 filename_map[idx_filename] = entry
+            else:
+                without_mask.append(os.path.basename(missing_file))
 
 
     save_mapping(converted_path, filename_map)
     with open(os.path.join(converted_path, 'filename_map.json'), 'r') as f:
         json_file = json.load(f)
     saved_label_files = [v['spheroid'] for v in json_file.values()]
-    for l in label_files:
-        if l not in saved_label_files:
-            print('Missing', l)
+    if without_mask:
+        print(f"SLIMIA: skipped {len(without_mask)} images without a mask in the source: {', '.join(sorted(without_mask))}")
+    unused = [l for l in label_files if l not in saved_label_files]
+    if unused:
+        print(f"SLIMIA: {len(unused)} masks have no image in the source: {', '.join(sorted(os.path.basename(l) for l in unused))}")

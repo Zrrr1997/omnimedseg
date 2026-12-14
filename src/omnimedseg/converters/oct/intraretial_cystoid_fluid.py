@@ -43,14 +43,10 @@ def convert_intraretinal_cystoid_fluid():
         }
 
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing INTRARETINAL_CYSTOID_FLUID images"):
-            idx = futures[future]
-            try:
-                filename, file, label_file = future.result()
-                filename_map[filename] = {
-                    'image': file,
-                    'intraretinal_fluid': label_file,
-                }
-            except Exception as e:
-                print(f"Error processing file {image_files[idx]}: {e}")
+            filename, file, label_file = future.result()
+            filename_map[filename] = {
+                'image': file,
+                'intraretinal_fluid': label_file,
+            }
 
     save_mapping(converted_path, filename_map)
