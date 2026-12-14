@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -64,7 +65,7 @@ def convert_aidk():
 
     filename_map = {}
 
-    with ThreadPoolExecutor(max_workers=os.cpu_count()) as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = {
             executor.submit(convert_single_image_aidk, idx, file, converted_path, None): idx
             for idx, file in enumerate(image_files)

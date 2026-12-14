@@ -1,5 +1,6 @@
 
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os 
 import cv2
 from tqdm import tqdm
@@ -20,7 +21,7 @@ def convert_nevus():
     # Prepare arguments for parallel processing
     args_list = [(idx, file, converted_path, class_mapping, 'nevus') for idx, file in enumerate(image_paths)]
 
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_file_ham_10000_nevus, args) for args in args_list]
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing NEVUS images"):
             result = future.result()

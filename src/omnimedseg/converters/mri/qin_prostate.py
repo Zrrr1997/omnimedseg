@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 from omnimedseg.utils.dataset_utils import *
 from omnimedseg.converters.utils_ct import *
@@ -24,7 +25,7 @@ def convert_dicom_segs_parallel(name, converted_path):
 
     worker = partial(process_dicom_seg)
 
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         list(tqdm(executor.map(worker, nifti_paths), total=len(nifti_paths),
                   desc=f"Converting {name} DICOM_SEG files"))
 def convert_dicom_segs(name, converted_path):

@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -44,7 +45,7 @@ def convert_muscle_us():
             tasks.append((idx, file, muscle, converted_path, muscle_map))
             idx += 1
 
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         for result in tqdm(executor.map(process_image_muscle_us, tasks), total=len(tasks), desc="Processing MuscleUS images"):
             filename, file, muscle_dir = result
             filename_map[filename] = {

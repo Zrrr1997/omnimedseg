@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import shutil
 from omnimedseg.utils.dataset_utils import *
@@ -19,7 +20,7 @@ def convert_aero_path():
     filename_map = {}
     lock = threading.Lock()
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         list(tqdm(
             executor.map(lambda args: process_aero_file(args, converted_path, filename_map, lock),
                          enumerate(image_paths)),

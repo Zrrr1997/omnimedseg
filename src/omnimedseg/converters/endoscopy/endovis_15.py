@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -45,7 +46,7 @@ def convert_endovis_15():
 
         args_list = [(file, split, idx + i, converted_path) for i, file in enumerate(image_files)]
 
-        with ThreadPoolExecutor() as executor:
+        with ThreadPoolExecutor(max_workers=worker_count()) as executor:
             futures = [executor.submit(process_file, args) for args in args_list]
             for future in tqdm(as_completed(futures), total=len(futures), desc=f"Processing ENDOVIS_15 {split} images"):
                 filename, file, label_file = future.result()

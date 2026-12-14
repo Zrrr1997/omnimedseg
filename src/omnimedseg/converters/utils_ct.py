@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import threading
 import logging
@@ -102,7 +103,7 @@ def unzip_tcia(extracted_base, compressed_base):
     zip_paths = [os.path.join(compressed_base, f) for f in os.listdir(compressed_base)]
 
     # Parallel unzip with progrsess bar
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         worker = partial(unzip_single_tcia_folder, extracted_base=extracted_base)
         for _ in tqdm(executor.map(worker, zip_paths), total=len(zip_paths), desc="Unzipping TCIA folders"):
             pass
@@ -252,7 +253,7 @@ def process_dicom_case(file, name, extracted_base, converted_path):
 def convert_extracted_dicoms(name, extracted_base, converted_path):
     image_paths = [os.path.join(extracted_base, f) for f in os.listdir(extracted_base)]
 
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         futures = {
             executor.submit(process_dicom_case, file, name, extracted_base, converted_path): file
             for file in image_paths
@@ -375,7 +376,7 @@ def match_and_save_niftis(name, converted_path, label_substring, label_name):
     filename_map = {}
     nifti_paths = [os.path.join(converted_path, 'all_niftis', el) for el in os.listdir(os.path.join(converted_path, 'all_niftis'))]
 
-    with ProcessPoolExecutor(max_workers=cpu_count()) as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         futures = {
             executor.submit(process_nifti_case, file, idx, name, converted_path, label_substring, label_name): idx
             for idx, file in enumerate(nifti_paths)
@@ -556,7 +557,7 @@ def convert_rtstructs(name, converted_path, label_substring):
 
     worker = partial(process_rtstruct, label_substring=label_substring)
 
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         list(tqdm(executor.map(worker, nifti_paths), total=len(nifti_paths),
                   desc=f"Converting {name} RTSTRUCT files"))
 
@@ -643,7 +644,7 @@ def convert_msd(name, target, subdir, images_dir='imagesTr', labels_dir='labelsT
             filename_map = json.load(f)
     lock = threading.Lock()
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         list(tqdm(
             executor.map(lambda args: process_file_msd(*args, converted_path, filename_map, lock, target, images_dir, labels_dir),
                          [(file, idx) for idx, file in enumerate(image_paths, start=start)]),
@@ -755,7 +756,7 @@ def align_all_pairs(converted_path, max_workers=None, show_progress=True):
     if show_progress:
         print(f"Processing with {max_workers or 'all available'} workers...")
     
-    with ProcessPoolExecutor(max_workers=max_workers) as executor:
+    with ProcessPoolExecutor(max_workers=max_workers or worker_count()) as executor:
         # Submit all tasks
         futures = {executor.submit(process_single_pair, pair): pair for pair in pairs}
         

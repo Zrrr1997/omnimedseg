@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 from tqdm import tqdm
@@ -37,7 +38,7 @@ def convert_fluorescent_neuronal_cells():
                 tasks.append((file, idx, split))
                 idx += 1
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         future_to_task = {executor.submit(process_image_fluorescent_neuronal_cells, file, i, converted_path): (i, split)
                           for file, i, split in tasks}
 

@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os 
 import cv2
 from tqdm import tqdm
@@ -61,7 +62,7 @@ def convert_polyp_gen():
             idx += 1
 
     filename_map = {}
-    with Pool(processes=os.cpu_count()) as pool:
+    with Pool(worker_count()) as pool:
         for result in tqdm(pool.imap_unordered(process_file_polyp_gen, tasks), total=len(tasks), desc="Processing POLYP_GEN"):
             filename, mapping = result
             filename_map[filename] = mapping

@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os 
 import cv2
 import threading
@@ -36,7 +37,7 @@ def convert_bagls():
 
         return filename, file, label_file
 
-    with ThreadPoolExecutor(max_workers=os.cpu_count()) as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = []
 
         for split in ['train', 'test']:

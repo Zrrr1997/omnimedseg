@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -42,7 +43,7 @@ def convert_fetreg():
                 tasks.append((file, idx, converted_path))
                 idx += 1
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_image, task) for task in tasks]
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing FETREG images"):
             filename, file, label_file = future.result()

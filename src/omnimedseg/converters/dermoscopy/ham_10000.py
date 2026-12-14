@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os 
 import cv2
 from tqdm import tqdm
@@ -24,7 +25,7 @@ def process_file(idx, file, converted_path):
     return filename, {'image': file, 'lesion': label_file}
 
 
-def convert_ham_10000(workers=8):
+def convert_ham_10000(workers=None):
     converted_path = os.path.join(data_root(), 'Dermoscopy', 'HAM_10000', 'converted')
     ensure_directories(converted_path, ['lesion'])
 
@@ -34,7 +35,7 @@ def convert_ham_10000(workers=8):
     filename_map = {}
 
     # parallel processing
-    with ProcessPoolExecutor(max_workers=workers) as executor:
+    with ProcessPoolExecutor(max_workers=workers or worker_count()) as executor:
         futures = {
             executor.submit(process_file, idx, file, converted_path): (idx, file)
             for idx, file in enumerate(image_paths)

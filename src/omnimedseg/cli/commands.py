@@ -18,6 +18,7 @@ from omnimedseg.core.cards import MODALITIES, DatasetCard, load_cards
 from omnimedseg.core.errors import PipelineError
 from omnimedseg.core.paths import data_root, dataset_dir
 from omnimedseg.core.pipeline import process_datasets
+from omnimedseg.core.workers import set_workers, worker_count
 
 logger = logging.getLogger(__name__)
 
@@ -193,6 +194,8 @@ def run_pipeline(cards: List[DatasetCard], **steps) -> int:
         by_modality.setdefault(c.modality, []).append(c.name)
 
     logger.info(f"Data root: {os.path.abspath(data_root())}")
+    if steps.get("convert"):
+        logger.info(f"Workers:   {worker_count()} (change with --workers)")
     logger.info(f"Datasets:  {', '.join(c.name for c in cards[:8])}"
                 + (f" and {len(cards) - 8} more" if len(cards) > 8 else ""))
     failures = {}
@@ -228,11 +231,13 @@ def cmd_extract(args) -> int:
 
 
 def cmd_convert(args) -> int:
+    set_workers(args.workers)
     return run_pipeline(_selected(args), convert=True, force_convert=args.force,
                         keep_raw_data=args.keep_raw, filter_empty=args.filter_empty_labels)
 
 
 def cmd_prepare(args) -> int:
+    set_workers(args.workers)
     return run_pipeline(_selected(args), download=True, convert=True, force_convert=args.force,
                         keep_raw_data=args.keep_raw, filter_empty=args.filter_empty_labels)
 

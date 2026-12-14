@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import numpy as np
 import pydicom
@@ -256,7 +257,7 @@ def convert_chaos_mri(max_workers=None):
     
     # Process cases in parallel using ProcessPoolExecutor
     # Use ProcessPoolExecutor for CPU-bound operations
-    with ProcessPoolExecutor(max_workers=max_workers) as executor:
+    with ProcessPoolExecutor(max_workers=max_workers or worker_count()) as executor:
         # Map with tqdm for progress bar
         results = list(tqdm(
             executor.map(process_case_wrapper, case_indices),
@@ -275,7 +276,7 @@ def convert_chaos_mri(max_workers=None):
 
 
 # Alternative version using ThreadPoolExecutor for I/O-heavy operations
-def convert_chaos_mri_threaded(max_workers=8):
+def convert_chaos_mri_threaded(max_workers=None):
     """
     Threaded version for I/O-bound operations (if network/disk is bottleneck).
     """
@@ -307,7 +308,7 @@ def convert_chaos_mri_threaded(max_workers=8):
         return data_dict
     
     # Process cases in parallel
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+    with ThreadPoolExecutor(max_workers=max_workers or worker_count()) as executor:
         futures = []
         for i, case_id in enumerate(case_ids):
             future = executor.submit(process_and_update, case_id, i * 3)

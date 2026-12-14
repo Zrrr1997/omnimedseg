@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import shutil
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -46,7 +47,7 @@ def _process_fumpe(args):
     }
 
 
-def convert_fumpe(num_workers=8):
+def convert_fumpe(num_workers=None):
     converted_path = os.path.join(data_root(), 'CT', 'FUMPE', 'converted')
     label_classes = ['pulmonary_embolism']
     ensure_directories(converted_path, label_classes)
@@ -59,7 +60,7 @@ def convert_fumpe(num_workers=8):
 
     filename_map = {}
 
-    with ThreadPoolExecutor(max_workers=num_workers) as executor:
+    with ThreadPoolExecutor(max_workers=num_workers or worker_count()) as executor:
         futures = [executor.submit(_process_fumpe, (i, file, converted_path)) for i, file in enumerate(image_paths)]
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing FUMPE images"):
             filename, mapping = future.result()

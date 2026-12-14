@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import nibabel as nib
@@ -42,7 +43,7 @@ def convert_btxrd():
     image_paths = [os.path.join(extracted_base, f) for f in os.listdir(extracted_base)]
 
     filename_map = {}
-    with ProcessPoolExecutor(max_workers=os.cpu_count() or 4) as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_file, (idx, file), converted_path) for idx, file in enumerate(image_paths)]
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing BTXRD images"):
             result = future.result()

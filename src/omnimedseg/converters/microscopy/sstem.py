@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 from tqdm import tqdm
@@ -37,7 +38,7 @@ def convert_sstem():
     filename_map = {}
     args_list = [(idx, file, converted_path) for idx, file in enumerate(image_paths)]
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_file, args) for args in args_list]
         for f in tqdm(as_completed(futures), total=len(futures), desc="Processing SSTEM images"):
             filename, mapping = f.result()

@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 from omnimedseg.utils.dataset_utils import *
 from omnimedseg.converters.utils_ct import *
@@ -60,7 +61,7 @@ def convert_covid19_lung_and_infection():
     # Wrap the worker to inject shared args
     worker = partial(process_file_covid19_lung_and_infection, converted_path=converted_path, label_classes=label_classes)
 
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         results = list(tqdm(executor.map(worker, indexed_paths), total=len(indexed_paths), desc="Processing COVID19_LUNG_AND_INFECTION images"))
 
     for result in results:

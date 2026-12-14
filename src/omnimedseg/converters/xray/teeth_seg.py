@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -28,7 +29,7 @@ def convert_teeth_seg():
     class_mapping = load_class_mapping(os.path.join(data_root(), 'XRay', 'TEETH_SEG', 'extracted', 'meta.json'))
 
     filename_map = {}
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = {
             executor.submit(process_image, file, idx, converted_path, class_mapping): idx
             for idx, file in enumerate(image_paths)

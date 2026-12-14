@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import re
 import numpy as np
@@ -38,7 +39,7 @@ def convert_luna():
     args_list = [(file, idx, converted_path, label_classes, label_dir) for idx, file in enumerate(image_paths)]
 
     filename_map = {}
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         for filename, data in tqdm(executor.map(process_luna_case, args_list), total=len(args_list), desc="Processing LUNA images"):
             filename_map[filename] = data
 

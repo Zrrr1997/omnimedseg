@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -71,7 +72,7 @@ def convert_oimhs():
 
         return filename, file
 
-    with ThreadPoolExecutor(max_workers=os.cpu_count()) as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process, file) for file in image_files]
 
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing OIMHS images"):
