@@ -2,6 +2,12 @@
 
 import os
 
+import cv2
+import numpy as np
+
+# a real 1x1 0/255 PNG: the pipeline decodes 2D label masks after conversion
+_PNG = cv2.imencode(".png", np.full((1, 1), 255, np.uint8))[1].tobytes()
+
 from omnimedseg.core import paths
 
 
@@ -41,7 +47,7 @@ def test_pipeline_uses_data_root(tmp_path, monkeypatch):
         for sub in ("images", os.path.join("labels", "vessel")):
             os.makedirs(os.path.join(out, sub))
             with open(os.path.join(out, sub, "000000.png"), "wb") as f:
-                f.write(b"x")
+                f.write(_PNG)
         with open(os.path.join(out, "filename_map.json"), "w") as f:
             f.write('{"000000.png": {}}')
 
