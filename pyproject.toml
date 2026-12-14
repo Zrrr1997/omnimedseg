@@ -46,7 +46,6 @@ dependencies = [
     "urllib3>=2.0",
     "gdown>=5.0,<6",  # gdown 6 removed `fuzzy=`, which download_datasets.py relies on
     "tcia_utils>=2.4.20",
-    "isic-cli>=12.4.0",
     "undetected-chromedriver>=3.5",
     "rarfile>=4.2",
     "xmltodict>=0.13",
