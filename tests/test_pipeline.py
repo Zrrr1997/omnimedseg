@@ -218,3 +218,69 @@ def test_checksums_pass_and_mismatch_deletes_file(tmp_path):
     with pytest.raises(DownloadError, match="checksum mismatch"):
         pipeline._verify_checksums("X", str(tmp_path), {"a.zip": "0" * 64})
     assert not (tmp_path / "a.zip").exists()
+
+
+def _convert_and_get_killed(ds):
+    """Runs in a child process: write one image, then die without any cleanup."""
+    import signal
+
+    def converter(modality, dataset):
+        (ds / "converted" / "images").mkdir(parents=True)
+        (ds / "converted" / "images" / "half.png").write_bytes(_PNG)
+        os.kill(os.getpid(), signal.SIGKILL)
+
+    pipeline.convert_dataset = converter
+    pipeline.process_datasets(["HRF"], "Fundus", convert=True)
+
+
+@pytest.mark.parametrize("stages", [{"convert": True}, {"download": True, "convert": True}])
+def test_killed_conversion_is_converted_again(workdir, monkeypatch, stages):
+    import multiprocessing
+    extracted = _make_raw(workdir)
+    ds = workdir / "datasets" / "Fundus" / "HRF"
+    child = multiprocessing.get_context("fork").Process(target=_convert_and_get_killed, args=(ds,))
+    child.start()
+    child.join()
+    assert child.exitcode == -9
+    assert (ds / "converted").is_dir() and (ds / pipeline.INCOMPLETE_MARKER).exists()
+
+    monkeypatch.setattr(pipeline, "download_dataset", lambda *a, **k: None)
+    monkeypatch.setattr(pipeline, "convert_dataset", lambda m, d: _write_output(ds / "converted"))
+    pipeline.process_datasets(["HRF"], "Fundus", keep_raw_data=True, **stages)
+    assert [p.name for p in (ds / "converted" / "images").iterdir()] == ["000000.png"]
+    assert not (ds / pipeline.INCOMPLETE_MARKER).exists()
+    assert extracted.exists()
+
+
+def test_running_conversion_is_not_touched(workdir, caplog):
+    """A marker owned by a live process on this machine (here: the parent) blocks a second run."""
+    import socket
+    _make_raw(workdir)
+    ds = workdir / "datasets" / "Fundus" / "HRF"
+    _write_output(ds / "converted")
+    marker = ds / pipeline.INCOMPLETE_MARKER
+    marker.write_text(json.dumps({"host": socket.gethostname(), "pid": os.getppid()}))
+    with pytest.raises(PipelineError):
+        pipeline.process_datasets(["HRF"], "Fundus", convert=True)
+    assert "HRF is being converted by another process" in caplog.text
+    assert marker.exists() and (ds / "converted" / "images" / "000000.png").exists()
+
+
+def test_marker_is_removed_after_a_failed_conversion_and_is_not_raw_data(workdir, monkeypatch):
+    _make_raw(workdir)
+    ds = workdir / "datasets" / "Fundus" / "HRF"
+
+    def broken(modality, dataset):
+        raise ValueError("boom")
+
+    monkeypatch.setattr(pipeline, "convert_dataset", broken)
+    with pytest.raises(PipelineError):
+        pipeline.process_datasets(["HRF"], "Fundus", convert=True)
+    assert not (ds / pipeline.INCOMPLETE_MARKER).exists()
+
+    from omnimedseg.utils.postprocess_download import is_compressed_file
+    only_marker = workdir / "other"
+    only_marker.mkdir()
+    pipeline._write_marker(str(only_marker))
+    assert not pipeline._has_raw_files(str(only_marker))
+    assert not is_compressed_file(str(only_marker / pipeline.INCOMPLETE_MARKER))

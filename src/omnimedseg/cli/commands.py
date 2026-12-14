@@ -17,7 +17,7 @@ import yaml
 from omnimedseg.core.cards import MODALITIES, DatasetCard, load_cards
 from omnimedseg.core.errors import PipelineError
 from omnimedseg.core.paths import data_root, dataset_dir
-from omnimedseg.core.pipeline import process_datasets
+from omnimedseg.core.pipeline import INCOMPLETE_MARKER, process_datasets
 from omnimedseg.core.workers import set_workers, worker_count
 
 logger = logging.getLogger(__name__)
@@ -88,6 +88,8 @@ def _commercial(card: DatasetCard) -> str:
 
 def _local_status(card: DatasetCard) -> str:
     d = dataset_dir(card.modality, card.name)
+    if os.path.exists(os.path.join(d, INCOMPLETE_MARKER)):
+        return "incomplete"  # still converting, or killed while converting
     if os.path.isdir(os.path.join(d, "converted")):
         return "converted"
     if os.path.isdir(os.path.join(d, "converted.failed")):

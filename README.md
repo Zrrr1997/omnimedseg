@@ -369,6 +369,8 @@ Some sources can no longer be downloaded automatically (currently: **BUSI**). Fo
 (e.g. `datasets/Ultrasound/BUSI/Dataset_BUSI.zip`); once it is there, the same command extracts it and
 `omnimedseg convert BUSI` works as usual. Failed or partial conversions are moved to `converted.failed/` and raw data is
 kept, so nothing has to be downloaded twice.
+If a conversion is killed (closed session, out of memory), a `converted.incomplete` file stays behind: `omnimedseg list` shows
+the dataset as `incomplete`, and the next `convert` or `prepare` converts it again.
 
 
 
