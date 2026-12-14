@@ -71,9 +71,45 @@ def test_mixed_url_lists_forward_other_sources(tmp_path, monkeypatch):
     monkeypatch.setattr(dd, "download_dataset", lambda name, urls, **kw: forwarded.append(urls))
     monkeypatch.setattr(dd.subprocess, "run", lambda cmd, **kw: wget.append(cmd[-1]) or type("R", (), {"returncode": 1})())
     urls = ["https://zenodo.org/records/1/files/a.zip?download=1", "https://github.com/u/r/archive/refs/heads/main.zip"]
-    dd.ZenodoHandler("ULS", urls, str(tmp_path), modality="CT").process()
+    with pytest.raises(dd.DownloadError, match="a.zip"):  # the fake wget fails
+        dd.ZenodoHandler("ULS", urls, str(tmp_path), modality="CT").process()
     assert wget == [urls[0]]
     assert forwarded == [[urls[1]]]
+
+
+def test_zenodo_failed_file_raises_after_trying_the_rest(tmp_path, monkeypatch):
+    """One failed file stops the pipeline (TREND converted with a zip missing); the others still download."""
+    def fake_wget(cmd, **kw):
+        out = cmd[cmd.index("-O") + 1]
+        ok = "good" in out
+        if ok:
+            open(out, "wb").write(b"zip")
+        return type("R", (), {"returncode": 0 if ok else 8})()
+    monkeypatch.setattr(dd.subprocess, "run", fake_wget)
+    urls = ["https://zenodo.org/records/1/files/bad.zip?download=1",
+            "https://zenodo.org/records/1/files/good.zip?download=1"]
+    with pytest.raises(dd.DownloadError, match="1 Zenodo download.*bad.zip"):
+        dd.ZenodoHandler("TREND", urls, str(tmp_path)).process()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["good.zip"]
+
+
+class _Cut:
+    """A response whose stream breaks after the first chunk."""
+    status_code, headers = 200, {"content-length": "10"}
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+    def raise_for_status(self): pass
+    def iter_content(self, chunk_size):
+        yield b"part"
+        raise ConnectionError("Response ended prematurely")
+
+
+def test_dataverse_failed_download_raises_and_removes_partial_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(dd.requests, "get", lambda url, **kw: _Cut())
+    url = "https://dataverse.harvard.edu/api/access/datafile/123"
+    with pytest.raises(dd.DownloadError, match="1 Dataverse download"):
+        dd.DataverseHandler("HAM_10000", [url], str(tmp_path)).process()
+    assert list(tmp_path.iterdir()) == []
 
 
 class _Resp:
@@ -208,3 +244,35 @@ def test_generic_download_failure_raises(tmp_path, monkeypatch):
 def test_archived_urls_are_plain_downloads():
     url = "https://web.archive.org/web/20220325234500id_/https://researchdata.kingston.ac.uk/96/1/CHASEDB1.zip"
     assert dd.get_source(url) == "custom"
+
+
+class _DataverseFile:
+    """A complete response for datafile/<id>, named by its Content-Disposition header."""
+    def __init__(self, url):
+        self.headers = {"content-length": "4",
+                        "content-disposition": f"attachment; filename*=UTF-8''part_{url[-1]}.zip"}
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+    def raise_for_status(self): pass
+    def iter_content(self, chunk_size): yield b"data"
+
+
+def test_dataverse_names_files_from_the_response_and_resumes(tmp_path, monkeypatch):
+    """datafile links end in an id; a truncated or missing file is fetched even if others exist."""
+    monkeypatch.setattr(dd.requests, "get", lambda url, **kw: _DataverseFile(url))
+    (tmp_path / "part_1.zip").write_bytes(b"done")
+    (tmp_path / "part_2.zip").write_bytes(b"cu")
+    urls = [f"https://dataverse.harvard.edu/api/access/datafile/{i}" for i in (1, 2, 3)]
+    dd.DataverseHandler("HAM_10000", urls, str(tmp_path)).process()
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == {
+        "part_1.zip": b"done", "part_2.zip": b"data", "part_3.zip": b"data"}
+
+
+def test_images_with_a_zip_signature_are_not_archives(tmp_path):
+    """ISIC_0032149.jpg (HAM_10000) contains bytes that zipfile takes for an archive."""
+    import zipfile
+    from omnimedseg.utils.postprocess_download import is_compressed_file
+    photo = tmp_path / "ISIC_0032149.JPG"
+    photo.write_bytes(b"\xff\xd8 pixels " + b"PK\x05\x06" + b"\x00" * 18)
+    assert zipfile.is_zipfile(photo)
+    assert not is_compressed_file(str(photo))

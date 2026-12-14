@@ -41,12 +41,24 @@ def segment_object_robust(image_path, patch_size=5, color_thresh=30, morph_kerne
 
 
 
+def fit_to_image(mask, image_shape, source):
+    """Crop a mask that is taller or wider than its image, keeping the top-left corner.
+
+    Mask 109 of PANDENTAL is 10 rows taller than its X-ray; it lines up when top-aligned.
+    A mask smaller than its image is an error.
+    """
+    h, w = image_shape[:2]
+    if mask.shape[0] < h or mask.shape[1] < w:
+        raise ValueError(f"PANDENTAL mask {source} is {mask.shape[:2]}, smaller than its image {(h, w)}")
+    return mask[:h, :w]
+
+
 def convert_pandental():
     converted_path = os.path.join(data_root(), 'XRay', 'PANDENTAL', 'converted')
     ensure_directories(converted_path, ['mandible', 'mandible_annotator_1', 'mandible_annotator_2'])
 
     extracted_base = os.path.join(data_root(), 'XRay', 'PANDENTAL', 'extracted', 'Images')
-    image_paths = [os.path.join(extracted_base, f) for f in os.listdir(extracted_base)]
+    image_paths = sorted(os.path.join(extracted_base, f) for f in os.listdir(extracted_base))
 
     filename_map = {}
 
@@ -66,6 +78,8 @@ def convert_pandental():
             label_annotator_1 = cv2.morphologyEx(label_annotator_1, cv2.MORPH_CLOSE, kernel).astype(np.uint8) * 255
             label_annotator_2 = cv2.morphologyEx(label_annotator_2, cv2.MORPH_CLOSE, kernel).astype(np.uint8) * 255
 
+        label_annotator_1 = fit_to_image(label_annotator_1, image.shape, file.replace('Images', 'Segmentation1'))
+        label_annotator_2 = fit_to_image(label_annotator_2, image.shape, file.replace('Images', 'Segmentation2'))
         label = (((label_annotator_1 > 0) + (label_annotator_2 > 0)) > 0).astype(np.uint8) * 255
 
         cv2.imwrite(os.path.join(converted_path, 'images', filename), image)

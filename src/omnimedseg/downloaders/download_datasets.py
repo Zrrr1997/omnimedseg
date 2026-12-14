@@ -545,6 +545,7 @@ class ZenodoHandler(SourceHandler):
         zenodo_urls = [u for u in urls if "zenodo" in u]
         names = unique_filenames([url_filename(u) or f"{self.name}.zip" for u in zenodo_urls])
 
+        failed = []
         for single_url, file_name in zip(zenodo_urls, names):
             output = os.path.join(self.dest_folder, file_name)
             if os.path.exists(output) and os.path.getsize(output) > 0:
@@ -557,6 +558,7 @@ class ZenodoHandler(SourceHandler):
                 print(f"Downloaded {file_name}")
             else:
                 print(f"Failed to download {file_name} (wget exit code {result.returncode})")
+                failed.append(file_name)
                 if os.path.exists(output):
                     os.remove(output)
 
@@ -565,56 +567,71 @@ class ZenodoHandler(SourceHandler):
         if non_zenodo_urls:
             download_dataset(self.name, non_zenodo_urls, **self.kwargs)
 
+        if failed:
+            raise DownloadError(
+                f"{len(failed)} Zenodo download(s) of {self.name} failed: {', '.join(failed)}. "
+                "Zenodo errors are often temporary: run the command again; files already downloaded are kept."
+            )
         print(f"All Zenodo files for {self.name} downloaded.")
 
 
 class DataverseHandler(SourceHandler):
-    """Handler for Dataverse datasets."""
-    
+    """Handler for Dataverse datasets. Files keep the names the server gives them."""
+
     def can_handle(self, source):
         return source == "dataverse"
-    
+
     def process(self):
         os.makedirs(self.dest_folder, exist_ok=True)
-        
-        if self._is_already_downloaded():
-            print(f"{self.name} already downloaded ({self.dest_folder}), skipping")
-            return
-        
+
+        # No folder-level "already downloaded" check: complete files are skipped one by one, so a
+        # download where only some files failed resumes.
         print(f"Downloading {self.name} from Dataverse -> {self.dest_folder}")
-        
+
         urls = self.url if isinstance(self.url, list) else [self.url]
-        
+
         def download_dataverse_file(file_url):
+            """Download one file; return None on success, else the URL that failed."""
+            dest_path = None
             try:
-                filename = os.path.basename(urlparse(file_url).path)
-                if not filename:
-                    filename = f"{self.name}.zip"
-                
-                dest_path = os.path.join(self.dest_folder, filename)
-                if os.path.exists(dest_path):
-                    tqdm.write(f"Skipping {filename}, already exists.")
-                    return
-                
                 with requests.get(file_url, stream=True, timeout=120) as r:
                     r.raise_for_status()
+                    # datafile links end in a numeric id, so the real name comes from the response.
+                    fallback = os.path.basename(urlparse(file_url).path) or f"{self.name}.zip"
+                    filename = os.path.basename(filename_from_response(r, fallback))
                     total_size = int(r.headers.get("content-length", 0))
-                    pbar = tqdm(total=total_size, unit="B", unit_scale=True, desc=filename)
-                    
-                    with open(dest_path, "wb") as f:
-                        for chunk in r.iter_content(chunk_size=8192):
+                    path = os.path.join(self.dest_folder, filename)
+                    if os.path.exists(path) and os.path.getsize(path) > 0 \
+                            and total_size in (0, os.path.getsize(path)):
+                        tqdm.write(f"Skipping {filename}, already exists.")
+                        return None
+
+                    dest_path = path
+                    with tqdm(total=total_size, unit="B", unit_scale=True, desc=filename) as pbar, \
+                            open(dest_path, "wb") as f:
+                        for chunk in r.iter_content(chunk_size=1 << 20):
                             if chunk:
                                 f.write(chunk)
                                 pbar.update(len(chunk))
-                    pbar.close()
-                tqdm.write(f"Downloaded {filename}")
             except Exception as e:
                 tqdm.write(f"Error downloading {file_url}: {e}")
-        
+                # Do not leave a truncated file behind.
+                if dest_path and os.path.exists(dest_path):
+                    os.remove(dest_path)
+                return file_url
+            tqdm.write(f"Downloaded {filename}")
+            return None
+
         num_workers = min(multiprocessing.cpu_count(), 8)
         with ThreadPoolExecutor(max_workers=num_workers) as executor:
-            list(tqdm(executor.map(download_dataverse_file, urls), total=len(urls), desc="Files"))
-        
+            results = list(tqdm(executor.map(download_dataverse_file, urls), total=len(urls), desc="Files"))
+
+        failed = [u for u in results if u]
+        if failed:
+            raise DownloadError(
+                f"{len(failed)} Dataverse download(s) of {self.name} failed: {', '.join(failed)}. "
+                "Check the log above and run the command again; files already downloaded are kept."
+            )
         print(f"All Dataverse files for {self.name} downloaded.")
 
 
