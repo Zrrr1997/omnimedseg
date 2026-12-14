@@ -74,3 +74,70 @@ def test_mixed_url_lists_forward_other_sources(tmp_path, monkeypatch):
     dd.ZenodoHandler("ULS", urls, str(tmp_path), modality="CT").process()
     assert wget == [urls[0]]
     assert forwarded == [[urls[1]]]
+
+
+class _Resp:
+    def __init__(self, status, chunks=(b"zipdata",), fail=False):
+        self.status_code, self._chunks, self._fail = status, chunks, fail
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def iter_content(self, chunk_size):
+        yield from self._chunks
+        if self._fail:
+            raise ConnectionError("connection reset")
+
+
+def test_tcia_retries_then_reports_missing_series(tmp_path, monkeypatch):
+    attempts = {}
+
+    def fake_get(url, params, **kw):
+        uid = params["SeriesInstanceUID"]
+        attempts[uid] = attempts.get(uid, 0) + 1
+        if uid == "1.2.flaky" and attempts[uid] == 1:
+            return _Resp(200, fail=True)          # interrupted mid-stream, works on retry
+        if uid == "1.2.gone":
+            return _Resp(404)
+        return _Resp(200)
+
+    monkeypatch.setattr(dd.requests, "get", fake_get)
+    handler = dd.TCIASeriesHandler("X", "https://www.cancerimagingarchive.net/collection/x", str(tmp_path))
+    with pytest.raises(dd.DownloadError, match="1 of 3"):
+        handler._download_series(["1.2.ok", "1.2.flaky", "1.2.gone"])
+
+    comp = tmp_path / "compressed"
+    assert (comp / "1.2.ok" / "1.2.ok.zip").exists()
+    assert (comp / "1.2.flaky" / "1.2.flaky.zip").exists()
+    assert not (comp / "1.2.gone" / "1.2.gone.zip").exists()
+    assert not list(comp.rglob("*.incomplete")), "no partial files may be left behind"
+    assert attempts["1.2.gone"] == 1 + dd.TCIASeriesHandler.RETRIES
+
+
+def test_tcia_manifest_skips_header_lines():
+    manifest = [
+        "downloadServerUrl=https://nbia.cancerimagingarchive.net/nbia-download/servlet/DownloadServlet\n",
+        "includeAnnotation=true\n",
+        "databasketId=manifest-1614264588831.tcia\n",
+        "manifestVersion=3.0\n",
+        "ListOfSeriesToDownload=\n",
+        "1.3.6.1.4.1.14519.5.2.1.276713191985085470550882085972104754161\n",
+        "1.3.6.1.4.1.14519.5.2.1.43394638547031237271853527848743247298\n",
+    ]
+    assert dd.TCIASeriesHandler._parse_manifest(manifest) == [
+        "1.3.6.1.4.1.14519.5.2.1.276713191985085470550882085972104754161",
+        "1.3.6.1.4.1.14519.5.2.1.43394638547031237271853527848743247298",
+    ]
+
+
+def test_tcia_few_missing_series_only_warn(tmp_path, monkeypatch, caplog):
+    uids = [f"1.2.{i}" for i in range(40)]
+    monkeypatch.setattr(dd.requests, "get",
+                        lambda url, params, **kw: _Resp(400 if params["SeriesInstanceUID"] in ("1.2.7", "1.2.9") else 200))
+    handler = dd.TCIASeriesHandler("X", "https://www.cancerimagingarchive.net/collection/x", str(tmp_path))
+    handler._download_series(uids)  # 2 of 40 = 5%: no error
+    assert "2 of 40 TCIA series of X could not be downloaded" in caplog.text
+    assert (tmp_path / "missing_series.txt").read_text().split() == ["1.2.7", "1.2.9"]

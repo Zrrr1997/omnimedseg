@@ -11,7 +11,9 @@ import logging
 from typing import Dict, List
 
 from omnimedseg.core.cards import get_card
-from omnimedseg.core.errors import DownloadError, ManualDownloadRequired, PipelineError
+import json
+
+from omnimedseg.core.errors import ConversionError, DownloadError, ManualDownloadRequired, PipelineError
 from omnimedseg.converters.registry import convert_dataset
 from omnimedseg.downloaders.download_datasets import download_dataset, extract_all_zips
 from omnimedseg.utils.dataset_utils import check_filename_map, remove_raw_data, filter_empty_labels
@@ -75,6 +77,31 @@ def _download(dataset: str, modality: str, filter_pattern, new_folder: bool) -> 
         )
 
 
+def _check_converted(dataset: str, converted_path: str) -> None:
+    """Raise ConversionError if the output has no images or no labels; warn about a mismatched filename map."""
+    images_dir = os.path.join(converted_path, 'images')
+    labels_dir = os.path.join(converted_path, 'labels')
+    n_images = len(os.listdir(images_dir)) if os.path.isdir(images_dir) else 0
+    if n_images == 0:
+        raise ConversionError(f"conversion of {dataset} produced no images in {images_dir}; "
+                              "the raw data layout may not match what the converter expects")
+    label_counts = {d: len(os.listdir(os.path.join(labels_dir, d)))
+                    for d in (os.listdir(labels_dir) if os.path.isdir(labels_dir) else [])
+                    if os.path.isdir(os.path.join(labels_dir, d))}
+    if not any(label_counts.values()):
+        raise ConversionError(f"conversion of {dataset} produced {n_images} images but no label files in {labels_dir}")
+
+    map_path = os.path.join(converted_path, 'filename_map.json')
+    try:
+        with open(map_path) as f:
+            n_map = len(json.load(f))
+    except (OSError, ValueError):
+        logger.warning(f"{dataset}: missing or unreadable {map_path}")
+        return
+    if n_map != n_images:
+        logger.warning(f"{dataset}: filename_map.json has {n_map} entries for {n_images} images")
+
+
 def _convert(dataset: str, modality: str, filter_pattern, new_folder: bool,
              force_convert: bool, keep_raw_data: bool) -> None:
     dataset_dir = os.path.join(data_root(), modality, dataset)
@@ -94,6 +121,7 @@ def _convert(dataset: str, modality: str, filter_pattern, new_folder: bool,
 
     try:
         convert_dataset(modality, dataset)
+        _check_converted(dataset, converted_path)
     except BaseException:
         # Never leave half-written output where it looks like a finished conversion.
         if os.path.exists(converted_path):
