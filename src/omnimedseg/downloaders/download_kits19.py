@@ -8,8 +8,9 @@ from tqdm import tqdm
 import requests
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-imaging_url = "https://kits19.sfo2.digitaloceanspaces.com/"
-imaging_name_tmplt = "master_{:05d}.nii.gz"
+# Images moved from DigitalOcean to Hugging Face (same source as the official starter code)
+imaging_url = "https://huggingface.co/datasets/neheller/KiTS-Challenge-Imaging/resolve/main/images/"
+imaging_name_tmplt = "case_{:05d}.nii.gz"
 temp_f = Path(__file__).parent / "temp.tmp"
 
 MAX_WORKERS = 8          # parallel downloads
@@ -72,5 +73,13 @@ if __name__ == "__main__":
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
             futures = [executor.submit(download_case, cid, session) for cid in left_to_download]
 
+            failed = []
             for future in as_completed(futures):
-                print(future.result())
+                result = future.result()
+                print(result)
+                if result.startswith("Failed"):
+                    failed.append(result)
+
+    if failed:
+        print(f"{len(failed)} cases failed to download")
+        sys.exit(1)
