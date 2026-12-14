@@ -15,8 +15,8 @@ def convert_plethora():
 
     compressed_base = os.path.join(data_root(), 'CT', 'PLETHORA', 'compressed')
     extracted_base = os.path.join(data_root(), 'CT', 'PLETHORA', 'extracted')
-    #unzip_tcia(extracted_base, compressed_base)
-    #convert_extracted_dicoms('PLETHORA', extracted_base, converted_path)
+    unzip_tcia(extracted_base, compressed_base)
+    convert_extracted_dicoms('PLETHORA', extracted_base, converted_path)
     match_plethora()
 
 

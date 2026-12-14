@@ -185,6 +185,20 @@ def pancreatic_label_map(nifti_seg):
         return 'stomach_duodenum'
 
 
+def seg_copy_name(dicom_dir):
+    """(source file, name for its copy) of the SEG/RTSTRUCT object in a series folder, or None.
+
+    TCIA names the files in every series 00000001.dcm, 00000002.dcm, ... and adds a LICENSE file.
+    A patient's SEG/RTSTRUCT objects are copied into one folder, so the copy is named after the
+    series UID: otherwise several of them overwrite each other (QIN_PROSTATE has six per patient).
+    """
+    dcm_files = sorted(f for f in os.listdir(dicom_dir) if f.lower().endswith('.dcm'))
+    if not dcm_files:
+        return None
+    series_uid = os.path.basename(os.path.normpath(dicom_dir))
+    return os.path.join(dicom_dir, dcm_files[0]), f"{series_uid}.dcm"
+
+
 def process_dicom_case(file, name, extracted_base, converted_path):
     dicom_dir = os.path.join(file, os.path.basename(file)) if 'DICOM_anon' not in file else file
 
@@ -200,10 +214,13 @@ def process_dicom_case(file, name, extracted_base, converted_path):
     output_files = []
 
     if is_rtstruct(dicom_dir) or is_dicom_seg(dicom_dir):
-        rtstruct_file = os.listdir(dicom_dir)[0]
-        shutil.copy(os.path.join(dicom_dir, rtstruct_file), os.path.join(output_dir, rtstruct_file))
+        target = seg_copy_name(dicom_dir)
+        if target is None:
+            return
+        source, name = target
+        shutil.copy(source, os.path.join(output_dir, name))
         with open(os.path.join(output_dir, 'log.txt'), 'a+') as f:
-            f.write(f"{dicom_dir} -> {os.path.join(output_dir, rtstruct_file)}\n")
+            f.write(f"{dicom_dir} -> {os.path.join(output_dir, name)}\n")
         return
 
     if name == 'HCC_TACE_SEG':
@@ -304,7 +321,7 @@ def process_nifti_case(file, idx, name, converted_path, label_substring, label_n
                 label_name_local = ['liver', 'liver_tumor', 'liver_vessel', 'aorta'][ind-1]
             elif name == 'COLORECTAL_LIVER_METASTASES':
                 ind = int(os.path.basename(nifti_seg).split('dicom_seg_')[1][0])
-                label_name_local = ['liver', 'liver_remnant', 'liver_vein', 'portal_vein', 'liver_tumor'][ind-1]
+                label_name_local = ['liver', 'liver_remnant', 'liver_vein', 'portal_vein', 'liver_tumor'][ind]  # dicom_seg_N is 0-based
             elif name == 'QIN_PROSTATE':
                 ind = int(os.path.basename(nifti_seg).split('dicom_seg_')[1][0])
                 label_names = [
@@ -529,10 +546,10 @@ def process_rtstruct(file, label_substring):
                                 os.remove(nii_file)
                                 os.remove(nii_file.replace('.nii.gz', '.json'))
                         else:
-                            # find the first DICOM file in the folder
-                            for fname in os.listdir(sources[0].split('->')[0].rstrip()):
+                            # find the first DICOM file in the folder (TCIA series also contain a LICENSE file)
+                            for fname in sorted(os.listdir(sources[0].split('->')[0].rstrip())):
                                 fpath = os.path.join(sources[0].split('->')[0].rstrip(), fname)
-                                if os.path.isfile(fpath):
+                                if os.path.isfile(fpath) and fname.lower().endswith('.dcm'):
                                     ds = pydicom.dcmread(fpath, stop_before_pixels=True)
                                     for i in range(len(study_ids)):
                                         if ds.StudyInstanceUID == study_ids[i]:

@@ -130,13 +130,17 @@ conda activate omnimedseg
 git clone https://github.com/Zrrr1997/omnimedseg.git
 cd omnimedseg
 
-# Install the package (all dependencies are declared in pyproject.toml)
-pip install -e .
+# Install the package with the tested versions of the conversion tools
+pip install -e . -c constraints.txt
 
 # Install system dependencies (7zip, unrar, dcm2niix, plastimatch)
 sh scripts/install_tools.sh
 source setup_path.sh
 ```
+
+> **Versions:** `pyproject.toml` only sets minimum versions. `constraints.txt` pins the versions the
+> converters were validated with, notably dcm2niix, dcmqi, SimpleITK and platipy for the DICOM
+> datasets. `pip install -e .` without it installs the newest releases, which usually work too.
 
 > **Older Linux (glibc < 2.28, e.g. Ubuntu 18.04):** use `pip install --prefer-binary -e .`
 > so pip picks prebuilt wheels instead of trying to compile `pyarrow` from source.

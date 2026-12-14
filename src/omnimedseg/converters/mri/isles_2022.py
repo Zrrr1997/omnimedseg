@@ -79,7 +79,7 @@ def resample_seg_to_image(seg_path, image_path, output_path):
 
     seg_resampled = resampler.Execute(seg)
     # Make binary: 0 for background, 1 for any label
-    seg_binary = sitk.BinaryThreshold(seg_resampled, lowerThreshold=1, upperThreshold=65535, insideValue=1, outsideValue=0)
+    seg_binary = sitk.Cast(sitk.NotEqual(seg_resampled, 0), sitk.sitkUInt8)  # any label value; a fixed upper threshold fails for small integer types
 
     # Save output
     sitk.WriteImage(seg_binary, output_path)
