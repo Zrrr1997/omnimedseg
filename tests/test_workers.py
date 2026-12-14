@@ -6,14 +6,34 @@ from omnimedseg.cli.main import build_parser
 from omnimedseg.core import workers
 
 
-def test_default_is_limited_by_memory_and_cores(monkeypatch):
+def test_default_is_limited_by_free_memory_and_cores(monkeypatch):
     monkeypatch.setattr(workers.os, "cpu_count", lambda: 16)
-    monkeypatch.setattr(workers, "_total_memory_gb", lambda: 15.5)
+    monkeypatch.setattr(workers, "_available_memory_gb", lambda: 15.5)
     assert workers.worker_count() == 3
-    monkeypatch.setattr(workers, "_total_memory_gb", lambda: 512)
+    monkeypatch.setattr(workers, "_available_memory_gb", lambda: 8.9)  # 15 GB machine, desktop open
+    assert workers.worker_count() == 2
+    monkeypatch.setattr(workers, "_available_memory_gb", lambda: 512)
     assert workers.worker_count() == 16
-    monkeypatch.setattr(workers, "_total_memory_gb", lambda: 2)
+    monkeypatch.setattr(workers, "_available_memory_gb", lambda: 2)
     assert workers.worker_count() == 1
+
+
+def test_available_memory_falls_back_to_total(monkeypatch):
+    real_open = open
+
+    def no_meminfo(path, *a, **kw):
+        if path == "/proc/meminfo":
+            raise FileNotFoundError(path)
+        return real_open(path, *a, **kw)
+
+    monkeypatch.setattr("builtins.open", no_meminfo)
+    monkeypatch.setattr(workers, "_total_memory_gb", lambda: 64.0)
+    assert workers._available_memory_gb() == 64.0
+
+
+def test_available_memory_reads_meminfo():
+    mem = workers._available_memory_gb()
+    assert mem is None or 0 < mem <= (workers._total_memory_gb() or float("inf")) + 0.01
 
 
 def test_precedence(monkeypatch):

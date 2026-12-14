@@ -7,9 +7,15 @@ from concurrent.futures import ThreadPoolExecutor
 import subprocess
 import shutil
 
+# Zip containers that are documents, not archives to extract (e.g. a dataset's "data summary.xlsx").
+DOCUMENT_EXTENSIONS = ('.xlsx', '.xlsm', '.docx', '.pptx', '.odt', '.ods', '.odp')
+
+
 def is_compressed_file(file_path):
     """Check if a file is a valid ZIP, RAR, or TAR archive (even without a proper extension)."""
     if not os.path.isfile(file_path):
+        return False
+    if file_path.lower().endswith(DOCUMENT_EXTENSIONS):
         return False
     if 'ULS23' in file_path:
         return '.zip' in file_path

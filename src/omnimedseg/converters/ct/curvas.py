@@ -5,53 +5,49 @@ import shutil
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from tqdm import tqdm
 from omnimedseg.utils.dataset_utils import *
+import numpy as np
 import SimpleITK as sitk
+
+# Label value -> organ name, the same for all three annotators.
+ORGANS = {1: "pancreas", 2: "kidneys", 3: "liver"}
+
+
+def _write_mask(mask, reference, path):
+    image = sitk.GetImageFromArray(mask)
+    image.CopyInformation(reference)
+    sitk.WriteImage(image, path)
+
 
 def _process_curvas(args):
     idx, file, converted_path = args
     filename = f"{idx:06d}.nii.gz"
+    organs = ORGANS
 
-    # Copy image
-    dst_img = os.path.join(converted_path, "images", filename)
-    shutil.copy(file, dst_img)
+    shutil.copy(file, os.path.join(converted_path, "images", filename))
 
-    # Organ definitions (label value → organ name)
-    organs = {
-        1: "pancreas",
-        2: "kidneys",
-        3: "liver",
-    }
-
-    # Initialize union masks
-    unions = {name: None for name in organs.values()}
-
-    # Process annotations
+    # Volumes are large (512 x 512 x ~1000) and the annotations are stored as 32-bit float although
+    # they only hold 0-3: read them as uint8 and keep only one annotation plus the three unions in memory.
+    unions = {}
+    reference = None
     for i in range(1, 4):
         label_file = file.replace("image.nii.gz", f"annotation_{i}.nii.gz")
-        label = sitk.ReadImage(label_file)
-
+        reference = sitk.ReadImage(label_file, sitk.sitkUInt8)
+        label = sitk.GetArrayViewFromImage(reference)
         for value, name in organs.items():
-            mask = sitk.BinaryThreshold(
-                label,
-                lowerThreshold=value,
-                upperThreshold=value,
-                insideValue=1,
-                outsideValue=0,
-            )
-
-            # Save per-annotator mask
+            mask = (label == value).astype(np.uint8)
             out_dir = os.path.join(converted_path, "labels", f"{name}_annotator_{i}")
             os.makedirs(out_dir, exist_ok=True)
-            sitk.WriteImage(mask, os.path.join(out_dir, filename))
+            _write_mask(mask, reference, os.path.join(out_dir, filename))
+            if name in unions:
+                unions[name] |= mask
+            else:
+                unions[name] = mask
+        del label
 
-            # Update union
-            unions[name] = mask if unions[name] is None else sitk.Or(unions[name], mask)
-
-    # Save union masks
     for name, mask in unions.items():
         out_dir = os.path.join(converted_path, "labels", name)
         os.makedirs(out_dir, exist_ok=True)
-        sitk.WriteImage(mask, os.path.join(out_dir, filename))
+        _write_mask(mask, reference, os.path.join(out_dir, filename))
 
     # Build return dictionary
     result = {"image": file}
@@ -77,7 +73,7 @@ def convert_curvas(num_workers=None):
             os.makedirs(os.path.join(converted_path, 'labels', f'{label}_annotator_{i}'), exist_ok=True)
 
     extracted_base = os.path.join(data_root(), 'CT', 'CURVAS', 'extracted', 'training_set')
-    image_paths = [os.path.join(extracted_base, f, 'image.nii.gz') for f in os.listdir(os.path.join(extracted_base))]
+    image_paths = [os.path.join(extracted_base, f, 'image.nii.gz') for f in sorted(os.listdir(extracted_base))]
 
     filename_map = {}
 

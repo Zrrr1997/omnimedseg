@@ -394,6 +394,7 @@ class FigshareHandler(SourceHandler):
         print(f"Downloading {self.name} from Figshare -> {self.dest_folder}")
         urls = self.url if isinstance(self.url, list) else [self.url]
         figshare_urls = [u for u in urls if "figshare" in u or "rdr" in u]
+        self._failed = []
 
         for single_url in figshare_urls:
             path = urlparse(single_url.strip()).path
@@ -404,6 +405,7 @@ class FigshareHandler(SourceHandler):
             article = self._ARTICLE_RE.search(path)
             if not article:
                 print(f"Cannot find a Figshare article id in {single_url}")
+                self._failed.append(single_url)
                 continue
             self._download_figshare_article(article.group(1), article.group(2))
 
@@ -412,6 +414,11 @@ class FigshareHandler(SourceHandler):
         if non_figshare_urls:
             download_dataset(self.name, non_figshare_urls, **self.kwargs)
 
+        if self._failed:
+            raise DownloadError(
+                f"{len(self._failed)} Figshare download(s) of {self.name} failed: {', '.join(self._failed)}. "
+                "Check the log above; files already downloaded are kept."
+            )
         print(f"All Figshare files for {self.name} downloaded.")
 
     def _download_figshare_article(self, article_id, version=None):
@@ -421,6 +428,7 @@ class FigshareHandler(SourceHandler):
         r = requests.get(api_url, timeout=60)
         if r.status_code != 200:
             print(f'Failed to get file info for article {article_id}: HTTP {r.status_code} {r.text[:200]}')
+            self._failed.append(f"article {article_id}")
             return
 
         for file_info in r.json().get('files', []):
@@ -431,11 +439,19 @@ class FigshareHandler(SourceHandler):
             url = file_info.get('download_url') or f"{FIGSHARE_API_URL}/file/download/{file_info['id']}"
             self._stream_to(url, dest_path, file_info['name'])
 
+    @staticmethod
+    def _direct_url(url):
+        """figshare.com/ndownloader/... answers scripts with a bot check (HTTP 202 + HTML);
+        the same file on ndownloader.figshare.com downloads directly."""
+        return url.replace('://figshare.com/ndownloader/', '://ndownloader.figshare.com/')
+
     def _download_direct(self, url, fallback_name):
         """Download a single ndownloader file URL, named from Content-Disposition."""
-        with requests.get(url, stream=True, timeout=60, headers={'User-Agent': 'Mozilla/5.0'}) as r:
+        # No browser User-Agent: ndownloader.figshare.com refuses those with HTTP 403.
+        with requests.get(self._direct_url(url), stream=True, timeout=60) as r:
             if r.status_code != 200 or 'text/html' in r.headers.get('content-type', ''):
                 print(f"Failed to download {url}: HTTP {r.status_code} ({r.headers.get('content-type', '')})")
+                self._failed.append(url)
                 return
             file_name = filename_from_response(r, fallback_name)
             self._write_stream(r, os.path.join(self.dest_folder, file_name), file_name)
@@ -444,6 +460,7 @@ class FigshareHandler(SourceHandler):
         with requests.get(url, stream=True, timeout=60) as r:
             if r.status_code != 200:
                 print(f"Failed to download {label}: HTTP {r.status_code}")
+                self._failed.append(label)
                 return
             self._write_stream(r, dest_path, label)
 

@@ -29,6 +29,7 @@ dependencies = [
     "opencv-python>=4.8",
     "Pillow>=10.0",
     "scikit-image>=0.21",
+    "tifffile>=2023.1",  # TIFFs that OpenCV misreads (CVC_CLINICDB)
     "matplotlib>=3.7",
     "connected-components-3d>=3.12",
     # medical formats

@@ -2,12 +2,13 @@
 
 Converters process several images or volumes at once, and each worker holds its data in memory.
 One worker per CPU core runs out of memory on large CT/MRI datasets, so the default is limited
-by RAM as well as by cores.
+by memory as well as by cores. It uses the memory that is free when the workers start (on Linux,
+MemAvailable), not the total: on a desktop, other programs often hold a third of it or more.
 
 Order of precedence:
   1. ``set_workers(n)`` (the ``--workers`` command-line option)
   2. the ``OMNIMEDSEG_WORKERS`` environment variable
-  3. min(CPU cores, total RAM / GB_PER_WORKER), at least 1
+  3. min(CPU cores, free memory / GB_PER_WORKER), at least 1
 """
 
 import os
@@ -36,9 +37,21 @@ def _total_memory_gb() -> Optional[float]:
         return None
 
 
+def _available_memory_gb() -> Optional[float]:
+    """Memory free for new work (Linux MemAvailable); total memory where that is not known."""
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) / 1024 ** 2  # kB
+    except (OSError, ValueError, IndexError):
+        pass
+    return _total_memory_gb()
+
+
 def default_workers() -> int:
     cpus = os.cpu_count() or 1
-    mem = _total_memory_gb()
+    mem = _available_memory_gb()
     if mem is None:
         return cpus
     return max(1, min(cpus, int(mem // GB_PER_WORKER)))
