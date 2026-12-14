@@ -21,6 +21,21 @@ from multiprocessing import cpu_count
 
 sitk.ProcessObject.SetGlobalWarningDisplay(False)
 logging.getLogger('pydicom').setLevel(logging.ERROR)
+logger = logging.getLogger(__name__)
+
+
+def report_dropped(name, step, results, total):
+    """Log one warning for the cases a conversion step dropped.
+
+    ``results`` are the per-case return values of the step: None for success, otherwise a short
+    reason. Cases are dropped one by one so a single bad patient does not stop the dataset, but
+    the losses must be visible.
+    """
+    dropped = [r for r in results if r]
+    if dropped:
+        examples = '; '.join(dropped[:5]) + ('; ...' if len(dropped) > 5 else '')
+        logger.warning(f"{name}: {step} dropped {len(dropped)} of {total} cases: {examples}")
+    return dropped
 
 
 
@@ -205,8 +220,9 @@ def process_dicom_case(file, name, extracted_base, converted_path):
     try:
         patient_id = print_patient_id(dicom_dir=dicom_dir)
     except Exception as e:
-        #print(f"⚠️ Failed to get patient ID for {dicom_dir}: {e}")
-        return
+        return f"{os.path.basename(file)}: cannot read patient ID ({e})"
+    if patient_id is None:
+        return f"{os.path.basename(file)}: no DICOM file with a patient ID"
 
     output_dir = os.path.join(converted_path, 'all_niftis', patient_id)
     os.makedirs(output_dir, exist_ok=True)
@@ -255,8 +271,7 @@ def process_dicom_case(file, name, extracted_base, converted_path):
             output_files.append(output_file)
 
         except Exception as e:
-            print(f"Failed to convert {dicom_dir} with both dcm2niix and SimpleITK: {e}")
-            return
+            return f"{os.path.basename(file)}: dcm2niix and SimpleITK both failed ({e})"
 
     #  Log results
     try:
@@ -276,8 +291,9 @@ def convert_extracted_dicoms(name, extracted_base, converted_path):
             for file in image_paths
         }
 
-        for future in tqdm(as_completed(futures), total=len(futures), desc=f"Converting {name} images"):
-            result = future.result()
+        results = [future.result() for future in
+                   tqdm(as_completed(futures), total=len(futures), desc=f"Converting {name} images")]
+    report_dropped(name, "DICOM conversion", results, len(image_paths))
 
 
 
@@ -402,26 +418,35 @@ def match_and_save_niftis(name, converted_path, label_substring, label_name):
             for idx, file in enumerate(nifti_paths)
         }
 
+        unmatched = []
         for future in tqdm(as_completed(futures), total=len(futures), desc=f"Matching {name} images"):
             result = future.result()
             if result:
                 filename, mapping = result
                 filename_map[filename] = mapping
+            else:
+                unmatched.append(os.path.basename(nifti_paths[futures[future]]))
+    report_dropped(name, "image/label matching", [f"{u}: no label matching an image" for u in sorted(unmatched)],
+                   len(nifti_paths))
 
     save_mapping(converted_path, filename_map)
 
 def process_rtstruct(file, label_substring):
     try:
-        nifti_file = next(
+        nifti_file = next((
             os.path.join(file, el)
             for el in os.listdir(file)
             if el.endswith('.nii.gz') and label_substring not in el and 'Struct' not in el
-        )
-        rtstruct_file = next(
+        ), None)
+        rtstruct_file = next((
             os.path.join(file, el)
             for el in os.listdir(file)
             if el.endswith('.dcm')
-        )
+        ), None)
+        if nifti_file is None:
+            return f"{os.path.basename(file)}: no converted image"
+        if rtstruct_file is None:
+            return f"{os.path.basename(file)}: no RTSTRUCT"
 
         with open(os.path.join(file, 'log.txt'), 'r') as f:
             lines = f.readlines()
@@ -433,7 +458,7 @@ def process_rtstruct(file, label_substring):
         series_IDs = reader.GetGDCMSeriesIDs(image_source)
 
         if not series_IDs:
-            return None  # Skip if no series
+            return f"{os.path.basename(file)}: no DICOM series for {image_source}"
 
         ds = pydicom.dcmread(rtstruct_file, stop_before_pixels=True)
         if getattr(ds.SOPClassUID, "name", "") == "RT Structure Set Storage":
@@ -460,12 +485,11 @@ def process_rtstruct(file, label_substring):
                     )
                     return
                 except subprocess.CalledProcessError as e:
-                    shutil.rmtree(file) 
-                    return   
+                    shutil.rmtree(file)
+                    return f"{os.path.basename(file)}: plastimatch failed ({e})"
             else:
                 if 'PEDIATRIC_CT_SEG' in file:
-                    print("Please install plastimatch for converting PEDIATRIC_CT_SEG")
-                    return
+                    raise RuntimeError("plastimatch is required to convert PEDIATRIC_CT_SEG")
                 elif 'PANCREATIC_CT_CBCT_SEG' in file:
                     rtstruct_files = [
                         os.path.join(file, el)
@@ -566,10 +590,13 @@ def process_rtstruct(file, label_substring):
 
 
         else:
-            return None
+            return f"{os.path.basename(file)}: {os.path.basename(rtstruct_file)} is not an RTSTRUCT"
+    except RuntimeError as e:
+        if 'plastimatch is required' in str(e):
+            raise
+        return f"{os.path.basename(file)}: {e}"
     except Exception as e:
-        print(f"Failed processing {file}: {e}")
-        return None
+        return f"{os.path.basename(file)}: {type(e).__name__}: {e}"
 
 def convert_rtstructs(name, converted_path, label_substring):
     nifti_paths = [os.path.join(converted_path, 'all_niftis', el)
@@ -578,8 +605,9 @@ def convert_rtstructs(name, converted_path, label_substring):
     worker = partial(process_rtstruct, label_substring=label_substring)
 
     with ProcessPoolExecutor(max_workers=worker_count()) as executor:
-        list(tqdm(executor.map(worker, nifti_paths), total=len(nifti_paths),
-                  desc=f"Converting {name} RTSTRUCT files"))
+        results = list(tqdm(executor.map(worker, nifti_paths), total=len(nifti_paths),
+                            desc=f"Converting {name} RTSTRUCT files"))
+    report_dropped(name, "RTSTRUCT conversion", results, len(nifti_paths))
 
 def reorder_files_and_json_inplace(image_dir, json_path):
     # Load JSON
