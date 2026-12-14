@@ -1,5 +1,6 @@
 
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import shutil
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -30,7 +31,7 @@ def _process_topcow(args):
     return filename, data
 
 
-def convert_topcow(num_workers=8):
+def convert_topcow(num_workers=None):
     converted_path = os.path.join(data_root(), 'CT', 'TOPCOW', 'converted')
     label_classes = ['topcow_ba', 'topcow_r_pca', 'topcow_l_pca', 'topcow_r_ica', 'topcow_r_mca', 'topcow_l_ica', 'topcow_l_mca', 'topcow_r_pcom', 'topcow_l_pcom', 'topcow_acom', 'topcow_r_aca', 'topcow_l_aca', 'topcow_3rd_a2']
     ensure_directories(converted_path, label_classes)
@@ -40,7 +41,7 @@ def convert_topcow(num_workers=8):
 
     filename_map = {}
 
-    with ThreadPoolExecutor(max_workers=num_workers) as executor:
+    with ThreadPoolExecutor(max_workers=num_workers or worker_count()) as executor:
         futures = [executor.submit(_process_topcow, (i, file, converted_path)) for i, file in enumerate(image_paths)]
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing TOPCOW images"):
             filename, mapping = future.result()

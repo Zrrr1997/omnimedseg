@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import json
@@ -40,7 +41,7 @@ def convert_pcmmd():
 
     args_list = [(idx, file, converted_path) for idx, file in enumerate(image_files)]
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_image, args) for args in args_list]
         for f in tqdm(as_completed(futures), total=len(futures), desc="Processing PCMMD images"):
             result = f.result()

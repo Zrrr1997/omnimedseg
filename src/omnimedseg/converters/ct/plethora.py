@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 from omnimedseg.utils.dataset_utils import *
 from omnimedseg.converters.utils_ct import *
@@ -80,7 +81,7 @@ def match_plethora():
     patients = os.listdir(nifti_dir)
     filename_map = {}
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = {executor.submit(process_patient, patient, idx, nifti_dir, converted_path, extracted_base): patient
                    for idx, patient in enumerate(patients)}
 

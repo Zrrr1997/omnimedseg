@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 from omnimedseg.utils.dataset_utils import *
 from omnimedseg.converters.utils_ct import *
@@ -125,7 +126,7 @@ def match_and_save_niftis_crossmoda():
     idx = 0
 
     # Parallel processing
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = {
             executor.submit(process_patient, patient, idx + j, converted_path, image_dest): patient
             for j, patient in enumerate(patients)

@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os 
 import cv2
 from tqdm import tqdm
@@ -22,7 +23,7 @@ def convert_ead():
     image_files = [os.path.join(extracted_base,  f) for f in os.listdir(extracted_base)]
     filename_map = {}
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_image, (idx, file, converted_path)) for idx, file in enumerate(image_files)]
         for f in tqdm(as_completed(futures), total=len(futures), desc="Processing EAD images"):
             filename, file, label_file = f.result()

@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import numpy as np
 from tqdm import tqdm
@@ -37,7 +38,7 @@ def convert_resect():
         return filename, {'image': file, 'brain_tumor': label_file}
 
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_file, (idx, file)) for idx, file in enumerate(image_paths)]
         for f in tqdm(as_completed(futures), total=len(futures), desc="Processing RESECT images"):
             filename, temp_dict = f.result()

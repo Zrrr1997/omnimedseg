@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os 
 import cv2
 import threading
@@ -51,7 +52,7 @@ def convert_polyp_db():
         ]
         all_image_files.extend(image_files)
 
-    with ThreadPoolExecutor(max_workers=os.cpu_count()) as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_file, file) for file in all_image_files]
 
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing POLYP_DB images"):

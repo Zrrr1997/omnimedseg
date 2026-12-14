@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import shutil
 from omnimedseg.utils.dataset_utils import *
@@ -32,7 +33,7 @@ def convert_pddca():
 
     filename_map = {}
 
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         futures = []
         for idx, path in enumerate(image_paths):
             futures.append(executor.submit(

@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os 
 import cv2
 from tqdm import tqdm
@@ -89,7 +90,7 @@ def convert_chaksu():
             return result
 
         # Parallel execution
-        with ThreadPoolExecutor(max_workers=8) as executor:
+        with ThreadPoolExecutor(max_workers=worker_count()) as executor:
             futures = [executor.submit(process_image, (file, idx)) for idx, file in enumerate(sorted(image_files))]
             for future in tqdm(as_completed(futures), total=len(image_files), desc=f"Processing CHAKSU {split} images"):
                 res = future.result()

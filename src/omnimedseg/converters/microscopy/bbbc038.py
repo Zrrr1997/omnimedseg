@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -37,7 +38,7 @@ def convert_bbbc038():
 
     args = [(idx, image_path, converted_path) for idx, image_path in enumerate(image_paths)]
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_image, arg) for arg in args]
         for f in tqdm(as_completed(futures), total=len(futures), desc="Processing BBBC038 images"):
             result = f.result()

@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -36,7 +37,7 @@ def convert_tn3k(name='TN3K', target='thyroid_tumor'):
             image_files = [os.path.join(extracted_base, f'{split_map[split]}-image', f) for f in os.listdir(os.path.join(extracted_base, f'{split_map[split]}-image'))]
 
             futures = []
-            with ThreadPoolExecutor() as executor:
+            with ThreadPoolExecutor(max_workers=worker_count()) as executor:
                 for file in image_files:
                     futures.append(executor.submit(process_image, file, converted_path, target, idx))
                     idx += 1
@@ -52,7 +53,7 @@ def convert_tn3k(name='TN3K', target='thyroid_tumor'):
         image_files = [os.path.join(extracted_base, 'thyroid-image', f) for f in os.listdir(os.path.join(extracted_base, 'thyroid-image'))]
 
         futures = []
-        with ThreadPoolExecutor() as executor:
+        with ThreadPoolExecutor(max_workers=worker_count()) as executor:
             for file in image_files:
                 futures.append(executor.submit(process_image, file, converted_path, target, idx))
                 idx += 1

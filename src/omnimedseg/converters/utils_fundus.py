@@ -1,4 +1,5 @@
 import os
+from omnimedseg.core.workers import worker_count
 import cv2
 from tqdm import tqdm
 from concurrent.futures import ThreadPoolExecutor
@@ -18,7 +19,7 @@ def convert_train_test_dataset(extracted_base, converted_path, split_data, conve
             all_args.append((idx, file, split, extracted_base, converted_path, convention_map, label_name_extension))
             idx += 1
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         results = list(tqdm(executor.map(process_file, all_args), total=len(all_args), desc="Processing images"))
 
     for result in results:

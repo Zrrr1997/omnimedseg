@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 from tqdm import tqdm
@@ -69,7 +70,7 @@ def convert_ccagt():
 
         return filename, mapping
 
-    with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_image, (idx, file)) for idx, file in enumerate(all_image_files)]
 
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing CCAGT images"):

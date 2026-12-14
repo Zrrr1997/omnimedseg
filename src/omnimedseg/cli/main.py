@@ -57,6 +57,16 @@ def _selection(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--all", action="store_true", help="all datasets")
 
 
+def _positive_int(value: str) -> int:
+    try:
+        n = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a whole number: {value!r}") from None
+    if n < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return n
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="omnimedseg",
@@ -102,6 +112,9 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--keep-raw", action="store_true", help="keep extracted raw data after conversion")
         p.add_argument("--filter-empty-labels", action="store_true",
                        help="drop samples whose labels are all empty")
+        p.add_argument("-j", "--workers", type=_positive_int, metavar="N",
+                       help="parallel workers for conversion (default: $OMNIMEDSEG_WORKERS, else one per "
+                            "4 GB of RAM, at most one per CPU core); lower it if conversion runs out of memory")
 
     p = add("prepare", "download and convert (the usual way to get a dataset)", commands.cmd_prepare)
     _selection(p)

@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import re
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -24,7 +25,7 @@ def _process_vessel12(args):
     }
 
 
-def convert_vessel12(num_workers=8):
+def convert_vessel12(num_workers=None):
     converted_path = os.path.join(data_root(), 'CT', 'VESSEL12', 'converted')
     label_classes = ['lungs']
     ensure_directories(converted_path, label_classes)
@@ -42,7 +43,7 @@ def convert_vessel12(num_workers=8):
     args_list = [(i, file, converted_path) for i, file in enumerate(image_paths)]
 
     filename_map = {}
-    with ProcessPoolExecutor(max_workers=num_workers) as executor:
+    with ProcessPoolExecutor(max_workers=num_workers or worker_count()) as executor:
         futures = [executor.submit(_process_vessel12, args) for args in args_list]
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing VESSEL12 images"):
             filename, mapping = future.result()

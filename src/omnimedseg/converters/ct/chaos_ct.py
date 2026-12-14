@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import shutil
 from concurrent.futures import ThreadPoolExecutor
@@ -39,13 +40,13 @@ def convert_chaos_ct():
     filename_map = {}
 
     # Parallelize processing of DICOM cases
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         list(tqdm(executor.map(lambda file: process_image(file, extracted_base, converted_path), image_paths), desc="Processing CHAOS_CT images", total=len(image_paths)))
 
     nifti_files = [os.path.join(converted_path, 'all_niftis', f) for f in os.listdir(os.path.join(converted_path, 'all_niftis')) if 'nii.gz' in f]
 
     # Parallelize processing of NIfTI files
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         list(tqdm(executor.map(lambda args: process_nifti(*args), [(file, idx, converted_path, filename_map) for idx, file in enumerate(nifti_files)]), desc="Processing CHAOS_CT images", total=len(nifti_files)))
 
     save_mapping(converted_path, filename_map)

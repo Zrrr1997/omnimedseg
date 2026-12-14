@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import shutil
 import nibabel as nib
@@ -85,7 +86,7 @@ def convert_nci_isbi():
     filename_map = {}
     split_map = {'train': [], 'test': [], 'leaderboard': []}
 
-    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count())) as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = {
             executor.submit(process_image, idx, image_path, label_paths, converted_path): idx
             for idx, image_path in enumerate(image_paths)

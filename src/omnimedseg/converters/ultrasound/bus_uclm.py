@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -32,7 +33,7 @@ def convert_bus_uclm():
 
     image_files = [os.path.join(extracted_base, f) for f in os.listdir(extracted_base)]
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_image, file, converted_path) for file in image_files]
 
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing BUS_UCLM images"):

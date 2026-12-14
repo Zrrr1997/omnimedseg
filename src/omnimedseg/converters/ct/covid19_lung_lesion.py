@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 from omnimedseg.utils.dataset_utils import *
 from omnimedseg.converters.utils_ct import *
@@ -25,7 +26,7 @@ def convert_covid19_lung_lesion():
 
     filename_map = {}
 
-    with Pool(cpu_count()) as pool:
+    with Pool(worker_count()) as pool:
         results = list(tqdm(
             pool.starmap(
                 process_image,

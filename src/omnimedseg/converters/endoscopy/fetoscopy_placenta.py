@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -34,7 +35,7 @@ def convert_fetoscopy_placenta():
         image_dir = os.path.join(extracted_base, image_path, 'images')
         image_files.extend([os.path.join(image_dir, f) for f in os.listdir(image_dir)])
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = []
         for idx, file in enumerate(image_files):
             futures.append(executor.submit(process_image, file, idx, converted_path))

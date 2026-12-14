@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -79,7 +80,7 @@ def convert_pandental():
             'mandible_annotator_2': file.replace('Images', 'Segmentation2')
         }
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = {executor.submit(process_file, idx, file): idx for idx, file in enumerate(image_paths)}
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing PANDENTAL images"):
             filename, mapping = future.result()

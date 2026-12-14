@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -40,7 +41,7 @@ def convert_oct_lesion():
 
     filename_map = {}
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = {executor.submit(process_file, file, idx, converted_path): idx for idx, file in enumerate(image_files)}
 
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing OCT_LESION images"):
