@@ -1,0 +1,19 @@
+# Known-good versions: the set the dataset converters were developed and validated with.
+# pyproject.toml only sets minimum versions; install with these pins to reproduce that setup:
+#
+#   pip install -e . -c constraints.txt
+#
+# DICOM conversion (dcm2niix, dcmqi's segimage2itkimage, SimpleITK, platipy) is the most
+# version-sensitive part.
+dcm2niix==1.0.20250506
+dcmqi==1.5.6
+SimpleITK==2.5.0
+platipy==0.7.2
+nibabel==5.3.2
+pynrrd==1.1.3
+h5py==3.13.0
+pandas==2.2.3
+tcia_utils==2.4.20
+rarfile==4.2
+xmltodict==0.14.2
+flask==3.1.3

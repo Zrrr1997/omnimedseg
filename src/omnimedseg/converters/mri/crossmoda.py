@@ -15,9 +15,9 @@ def convert_crossmoda():
 
     extracted_base = os.path.join(data_root(), 'MRI', 'CROSSMODA', 'extracted')
     compressed_base = os.path.join(data_root(), 'MRI', 'CROSSMODA', 'compressed')
-    #unzip_tcia(extracted_base, compressed_base)
-    #convert_extracted_dicoms('CROSSMODA', extracted_base, converted_path)
-    #convert_rtstructs('CROSSMODA', converted_path, 'CT-SEG')
+    unzip_tcia(extracted_base, compressed_base)
+    convert_extracted_dicoms('CROSSMODA', extracted_base, converted_path)
+    convert_rtstructs('CROSSMODA', converted_path, 'CT-SEG')
 
     match_and_save_niftis_crossmoda()
 

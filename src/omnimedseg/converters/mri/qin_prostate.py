@@ -43,7 +43,7 @@ def process_dicom_seg(path):
             shutil.rmtree(path)
             return None
         # Get the DICOM SEG file
-        dicom_seg_files = [os.path.join(path, el) for el in os.listdir(path) if el.endswith('.dcm')]
+        dicom_seg_files = sorted(os.path.join(path, el) for el in os.listdir(path) if el.endswith(".dcm"))
 
         for dicom_seg_file in dicom_seg_files:
             cmd = [
