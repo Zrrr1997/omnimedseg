@@ -25,6 +25,8 @@ DST_PTH = (
     / "dataset"
 )
 
+IMAGING_URL = "https://huggingface.co/datasets/neheller/KiTS-Challenge-Imaging/resolve/main/images"
+
 # Tuning parameters
 MAX_WORKERS = 8          # Number of parallel downloads
 CHUNK_SIZE = 1024 * 1024 # 1 MB chunks
@@ -39,8 +41,8 @@ def get_destination(case_id: str, create: bool = False) -> Path:
 
 def download_case(case_num: int, session: requests.Session) -> str:
     """Download one case with retries and streaming"""
-    remote_name = f"master_{case_num:05d}.nii.gz"
-    url = f"https://kits19.sfo2.digitaloceanspaces.com/{remote_name}"
+    # Images moved from DigitalOcean to Hugging Face (same source as the official starter code)
+    url = f"{IMAGING_URL}/case_{case_num:05d}.nii.gz"
     destination = get_destination(f"case_{case_num:05d}", True)
     tmp_pth = destination.parent / f".partial.{destination.name}"
 
@@ -86,9 +88,16 @@ def download_dataset():
                 for case_num in left_to_download
             }
 
+            failed = []
             for f in tqdm(as_completed(futures), total=len(futures), desc="Dataset"):
                 result = f.result()
                 print(result)
+                if result.startswith("Error"):
+                    failed.append(result)
+
+    if failed:
+        print(f"{len(failed)} cases failed to download")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
