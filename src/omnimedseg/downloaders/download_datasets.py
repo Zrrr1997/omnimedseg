@@ -185,12 +185,11 @@ def extract_all_zips(dest_folder, name, filter_pattern=None, new_folder=False):
         zip_path = os.path.join(dest_folder, zip_file)
         # With new_folder, each archive goes to extracted/<archive name without extension>/.
         target = os.path.join(extract_path, zip_file.split('.')[0]) if new_folder else extract_path
-        if is_unzipped(target, zip_path):
+        if is_unzipped(target, zip_path, filter_pattern=filter_pattern):
             print(f"{zip_file} from {name} already unzipped.")
         else:
-            filter_pattern_ = None if 'CHAKSU' in dest_folder else filter_pattern
             os.makedirs(target, exist_ok=True)
-            unzip_file(zip_path, extract_to=target, filter_pattern=filter_pattern_)
+            unzip_file(zip_path, extract_to=target, filter_pattern=filter_pattern)
 
     # Handle inner zip/rar files too
     inner_zip_files = [f for f in os.listdir(extract_path) if is_compressed_file(os.path.join(extract_path, f))]

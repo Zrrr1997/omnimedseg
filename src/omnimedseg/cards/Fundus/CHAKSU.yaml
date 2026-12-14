@@ -10,18 +10,18 @@ extract:
   - Train/1.0_Original
   - Test/3.0_Doctors
   - Train/3.0_Doctors
-  - Test/5.0_OD_OC_Mean_Median_Majority_STAPLE/Bosch/Cup/Mean/
-  - Test/5.0_OD_OC_Mean_Median_Majority_STAPLE/Forus/Cup/Mean/
-  - Test/5.0_OD_OC_Mean_Median_Majority_STAPLE/Remidio/Cup/Mean/
-  - Test/5.0_OD_OC_Mean_Median_Majority_STAPLE/Bosch/Disc/Mean/
-  - Test/5.0_OD_OC_Mean_Median_Majority_STAPLE/Forus/Disc/Mean/
-  - Test/5.0_OD_OC_Mean_Median_Majority_STAPLE/Remidio/Disc/Mean/
-  - Train/5.0_OD_OC_Mean_Median_Majority_STAPLE/Bosch/Cup/Mean/
-  - Train/5.0_OD_OC_Mean_Median_Majority_STAPLE/Forus/Cup/Mean/
-  - Train/5.0_OD_OC_Mean_Median_Majority_STAPLE/Remidio/Cup/Mean/
-  - Train/5.0_OD_OC_Mean_Median_Majority_STAPLE/Bosch/Disc/Mean/
-  - Train/5.0_OD_OC_Mean_Median_Majority_STAPLE/Forus/Disc/Mean/
-  - Train/5.0_OD_OC_Mean_Median_Majority_STAPLE/Remidio/Disc/Mean/
+  - Test/5.0_OD_OC_Mean_Median_Majority_STAPLE/Bosch/Cup/Majority/
+  - Test/5.0_OD_OC_Mean_Median_Majority_STAPLE/Bosch/Disc/Majority/
+  - Test/5.0_OD_OC_Mean_Median_Majority_STAPLE/Forus/Cup/Majority/
+  - Test/5.0_OD_OC_Mean_Median_Majority_STAPLE/Forus/Disc/Majority/
+  - Test/5.0_OD_OC_Mean_Median_Majority_STAPLE/Remidio/Cup/Majority/
+  - Test/5.0_OD_OC_Mean_Median_Majority_STAPLE/Remidio/Disc/Majority/
+  - Train/5.0_OD_OC_Mean_Median_Majority_STAPLE/Bosch/Cup/Majority/
+  - Train/5.0_OD_OC_Mean_Median_Majority_STAPLE/Bosch/Disc/Majority/
+  - Train/5.0_OD_OC_Mean_Median_Majority_STAPLE/Forus/Cup/Majority/
+  - Train/5.0_OD_OC_Mean_Median_Majority_STAPLE/Forus/Disc/Majority/
+  - Train/5.0_OD_OC_Mean_Median_Majority_STAPLE/Remidio/Cup/Majority/
+  - Train/5.0_OD_OC_Mean_Median_Majority_STAPLE/Remidio/Disc/Majority/
   new_folder: false
 license:
   spdx: CC-BY-4.0
