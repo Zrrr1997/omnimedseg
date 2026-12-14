@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import threading
 import logging
@@ -20,6 +21,21 @@ from multiprocessing import cpu_count
 
 sitk.ProcessObject.SetGlobalWarningDisplay(False)
 logging.getLogger('pydicom').setLevel(logging.ERROR)
+logger = logging.getLogger(__name__)
+
+
+def report_dropped(name, step, results, total):
+    """Log one warning for the cases a conversion step dropped.
+
+    ``results`` are the per-case return values of the step: None for success, otherwise a short
+    reason. Cases are dropped one by one so a single bad patient does not stop the dataset, but
+    the losses must be visible.
+    """
+    dropped = [r for r in results if r]
+    if dropped:
+        examples = '; '.join(dropped[:5]) + ('; ...' if len(dropped) > 5 else '')
+        logger.warning(f"{name}: {step} dropped {len(dropped)} of {total} cases: {examples}")
+    return dropped
 
 
 
@@ -67,25 +83,50 @@ def convert_mhd_raw_to_nifti(mhd_path, output_path=None, label_classes=None, lab
 
 
 
-def convert_nrrd_nii(nrrd_path, flip=False):
-    # Load NRRD file
+# Sign that turns a step along a NRRD world axis into NIfTI's right/anterior/superior direction.
+_NRRD_AXES = {
+    'right': (0, 1), 'left': (0, -1),
+    'anterior': (1, 1), 'posterior': (1, -1),
+    'superior': (2, 1), 'inferior': (2, -1),
+}
+
+
+def _nrrd_to_ras(space):
+    """3x3 matrix from a NRRD world space ('left-posterior-superior' or 'LPS') to NIfTI's RAS."""
+    words = (space or 'left-posterior-superior').lower()  # unnamed: LPS, as ITK reads it
+    words = words.split('-') if '-' in words else [w for c in words for w in _NRRD_AXES if w[0] == c]
+    if len(words) != 3 or {_NRRD_AXES[w][0] for w in words if w in _NRRD_AXES} != {0, 1, 2}:
+        raise ValueError(f"unsupported NRRD space {space!r}")
+    matrix = np.zeros((3, 3))
+    for column, word in enumerate(words):
+        row, sign = _NRRD_AXES[word]
+        matrix[row, column] = sign
+    return matrix
+
+
+def convert_nrrd_nii(nrrd_path):
+    """Load a 3D NRRD file as a NIfTI image with the same voxels and the same position in the body.
+
+    NRRD files name their world space, usually left-posterior-superior; NIfTI is always
+    right-anterior-superior, so the affine has to be converted.
+    """
     data, header = nrrd.read(nrrd_path)
+    if data.ndim != 3:
+        raise ValueError(f"expected a 3D NRRD file, got shape {data.shape}: {nrrd_path}")
 
-    # Extract affine if available (otherwise use identity)
-    # NRRD doesn't always store affine explicitly, so we try to construct it
-    if 'space directions' in header and 'space origin' in header:
-        spacing = np.array(header['space directions'])
-        origin = np.array(header['space origin'])
-        affine = np.eye(4)
-        affine[:3, :3] = spacing
-        affine[:3, 3] = origin
-
+    # One row per voxel axis; a NIfTI affine has one column per voxel axis.
+    if header.get('space directions') is not None:
+        directions = np.array(header['space directions'], dtype=float)
     else:
-        affine = np.eye(4)  # default to identity if metadata is missing
-    # Create a NIfTI image
-    nii = nib.Nifti1Image(data, affine)
+        directions = np.diag(np.array(header.get('spacings', np.ones(3)), dtype=float))
+    origin = np.array(header.get('space origin', np.zeros(3)), dtype=float)
 
-    return nii
+    to_ras = _nrrd_to_ras(header.get('space'))
+    affine = np.eye(4)
+    affine[:3, :3] = to_ras @ directions.T
+    affine[:3, 3] = to_ras @ origin
+    return nib.Nifti1Image(data, affine)
+
 
 def unzip_single_tcia_folder(file, extracted_base):
     zip_file = os.path.join(file, f'{os.path.basename(file)}.zip')
@@ -102,7 +143,7 @@ def unzip_tcia(extracted_base, compressed_base):
     zip_paths = [os.path.join(compressed_base, f) for f in os.listdir(compressed_base)]
 
     # Parallel unzip with progrsess bar
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         worker = partial(unzip_single_tcia_folder, extracted_base=extracted_base)
         for _ in tqdm(executor.map(worker, zip_paths), total=len(zip_paths), desc="Unzipping TCIA folders"):
             pass
@@ -184,14 +225,29 @@ def pancreatic_label_map(nifti_seg):
         return 'stomach_duodenum'
 
 
+def seg_copy_name(dicom_dir):
+    """(source file, name for its copy) of the SEG/RTSTRUCT object in a series folder, or None.
+
+    TCIA names the files in every series 00000001.dcm, 00000002.dcm, ... and adds a LICENSE file.
+    A patient's SEG/RTSTRUCT objects are copied into one folder, so the copy is named after the
+    series UID: otherwise several of them overwrite each other (QIN_PROSTATE has six per patient).
+    """
+    dcm_files = sorted(f for f in os.listdir(dicom_dir) if f.lower().endswith('.dcm'))
+    if not dcm_files:
+        return None
+    series_uid = os.path.basename(os.path.normpath(dicom_dir))
+    return os.path.join(dicom_dir, dcm_files[0]), f"{series_uid}.dcm"
+
+
 def process_dicom_case(file, name, extracted_base, converted_path):
     dicom_dir = os.path.join(file, os.path.basename(file)) if 'DICOM_anon' not in file else file
 
     try:
         patient_id = print_patient_id(dicom_dir=dicom_dir)
     except Exception as e:
-        #print(f"⚠️ Failed to get patient ID for {dicom_dir}: {e}")
-        return
+        return f"{os.path.basename(file)}: cannot read patient ID ({e})"
+    if patient_id is None:
+        return f"{os.path.basename(file)}: no DICOM file with a patient ID"
 
     output_dir = os.path.join(converted_path, 'all_niftis', patient_id)
     os.makedirs(output_dir, exist_ok=True)
@@ -199,10 +255,13 @@ def process_dicom_case(file, name, extracted_base, converted_path):
     output_files = []
 
     if is_rtstruct(dicom_dir) or is_dicom_seg(dicom_dir):
-        rtstruct_file = os.listdir(dicom_dir)[0]
-        shutil.copy(os.path.join(dicom_dir, rtstruct_file), os.path.join(output_dir, rtstruct_file))
+        target = seg_copy_name(dicom_dir)
+        if target is None:
+            return
+        source, name = target
+        shutil.copy(source, os.path.join(output_dir, name))
         with open(os.path.join(output_dir, 'log.txt'), 'a+') as f:
-            f.write(f"{dicom_dir} -> {os.path.join(output_dir, rtstruct_file)}\n")
+            f.write(f"{dicom_dir} -> {os.path.join(output_dir, name)}\n")
         return
 
     if name == 'HCC_TACE_SEG':
@@ -237,8 +296,7 @@ def process_dicom_case(file, name, extracted_base, converted_path):
             output_files.append(output_file)
 
         except Exception as e:
-            print(f"Failed to convert {dicom_dir} with both dcm2niix and SimpleITK: {e}")
-            return
+            return f"{os.path.basename(file)}: dcm2niix and SimpleITK both failed ({e})"
 
     #  Log results
     try:
@@ -252,14 +310,15 @@ def process_dicom_case(file, name, extracted_base, converted_path):
 def convert_extracted_dicoms(name, extracted_base, converted_path):
     image_paths = [os.path.join(extracted_base, f) for f in os.listdir(extracted_base)]
 
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         futures = {
             executor.submit(process_dicom_case, file, name, extracted_base, converted_path): file
             for file in image_paths
         }
 
-        for future in tqdm(as_completed(futures), total=len(futures), desc=f"Converting {name} images"):
-            result = future.result()
+        results = [future.result() for future in
+                   tqdm(as_completed(futures), total=len(futures), desc=f"Converting {name} images")]
+    report_dropped(name, "DICOM conversion", results, len(image_paths))
 
 
 
@@ -303,7 +362,7 @@ def process_nifti_case(file, idx, name, converted_path, label_substring, label_n
                 label_name_local = ['liver', 'liver_tumor', 'liver_vessel', 'aorta'][ind-1]
             elif name == 'COLORECTAL_LIVER_METASTASES':
                 ind = int(os.path.basename(nifti_seg).split('dicom_seg_')[1][0])
-                label_name_local = ['liver', 'liver_remnant', 'liver_vein', 'portal_vein', 'liver_tumor'][ind-1]
+                label_name_local = ['liver', 'liver_remnant', 'liver_vein', 'portal_vein', 'liver_tumor'][ind]  # dicom_seg_N is 0-based
             elif name == 'QIN_PROSTATE':
                 ind = int(os.path.basename(nifti_seg).split('dicom_seg_')[1][0])
                 label_names = [
@@ -367,6 +426,9 @@ def process_nifti_case(file, idx, name, converted_path, label_substring, label_n
             except FileNotFoundError:
                 pass
 
+    # No segmentation matched any image's shape: nothing was written, so no map entry either.
+    if not os.path.exists(os.path.join(converted_path, 'images', filename)):
+        return None
     return (filename, temp_dict)
 
 
@@ -375,32 +437,41 @@ def match_and_save_niftis(name, converted_path, label_substring, label_name):
     filename_map = {}
     nifti_paths = [os.path.join(converted_path, 'all_niftis', el) for el in os.listdir(os.path.join(converted_path, 'all_niftis'))]
 
-    with ProcessPoolExecutor(max_workers=cpu_count()) as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         futures = {
             executor.submit(process_nifti_case, file, idx, name, converted_path, label_substring, label_name): idx
             for idx, file in enumerate(nifti_paths)
         }
 
+        unmatched = []
         for future in tqdm(as_completed(futures), total=len(futures), desc=f"Matching {name} images"):
             result = future.result()
             if result:
                 filename, mapping = result
                 filename_map[filename] = mapping
+            else:
+                unmatched.append(os.path.basename(nifti_paths[futures[future]]))
+    report_dropped(name, "image/label matching", [f"{u}: no label matching an image" for u in sorted(unmatched)],
+                   len(nifti_paths))
 
     save_mapping(converted_path, filename_map)
 
 def process_rtstruct(file, label_substring):
     try:
-        nifti_file = next(
+        nifti_file = next((
             os.path.join(file, el)
             for el in os.listdir(file)
             if el.endswith('.nii.gz') and label_substring not in el and 'Struct' not in el
-        )
-        rtstruct_file = next(
+        ), None)
+        rtstruct_file = next((
             os.path.join(file, el)
             for el in os.listdir(file)
             if el.endswith('.dcm')
-        )
+        ), None)
+        if nifti_file is None:
+            return f"{os.path.basename(file)}: no converted image"
+        if rtstruct_file is None:
+            return f"{os.path.basename(file)}: no RTSTRUCT"
 
         with open(os.path.join(file, 'log.txt'), 'r') as f:
             lines = f.readlines()
@@ -412,7 +483,7 @@ def process_rtstruct(file, label_substring):
         series_IDs = reader.GetGDCMSeriesIDs(image_source)
 
         if not series_IDs:
-            return None  # Skip if no series
+            return f"{os.path.basename(file)}: no DICOM series for {image_source}"
 
         ds = pydicom.dcmread(rtstruct_file, stop_before_pixels=True)
         if getattr(ds.SOPClassUID, "name", "") == "RT Structure Set Storage":
@@ -439,12 +510,11 @@ def process_rtstruct(file, label_substring):
                     )
                     return
                 except subprocess.CalledProcessError as e:
-                    shutil.rmtree(file) 
-                    return   
+                    shutil.rmtree(file)
+                    return f"{os.path.basename(file)}: plastimatch failed ({e})"
             else:
                 if 'PEDIATRIC_CT_SEG' in file:
-                    print("Please install plastimatch for converting PEDIATRIC_CT_SEG")
-                    return
+                    raise RuntimeError("plastimatch is required to convert PEDIATRIC_CT_SEG")
                 elif 'PANCREATIC_CT_CBCT_SEG' in file:
                     rtstruct_files = [
                         os.path.join(file, el)
@@ -525,10 +595,10 @@ def process_rtstruct(file, label_substring):
                                 os.remove(nii_file)
                                 os.remove(nii_file.replace('.nii.gz', '.json'))
                         else:
-                            # find the first DICOM file in the folder
-                            for fname in os.listdir(sources[0].split('->')[0].rstrip()):
+                            # find the first DICOM file in the folder (TCIA series also contain a LICENSE file)
+                            for fname in sorted(os.listdir(sources[0].split('->')[0].rstrip())):
                                 fpath = os.path.join(sources[0].split('->')[0].rstrip(), fname)
-                                if os.path.isfile(fpath):
+                                if os.path.isfile(fpath) and fname.lower().endswith('.dcm'):
                                     ds = pydicom.dcmread(fpath, stop_before_pixels=True)
                                     for i in range(len(study_ids)):
                                         if ds.StudyInstanceUID == study_ids[i]:
@@ -545,10 +615,13 @@ def process_rtstruct(file, label_substring):
 
 
         else:
-            return None
+            return f"{os.path.basename(file)}: {os.path.basename(rtstruct_file)} is not an RTSTRUCT"
+    except RuntimeError as e:
+        if 'plastimatch is required' in str(e):
+            raise
+        return f"{os.path.basename(file)}: {e}"
     except Exception as e:
-        print(f"Failed processing {file}: {e}")
-        return None
+        return f"{os.path.basename(file)}: {type(e).__name__}: {e}"
 
 def convert_rtstructs(name, converted_path, label_substring):
     nifti_paths = [os.path.join(converted_path, 'all_niftis', el)
@@ -556,9 +629,10 @@ def convert_rtstructs(name, converted_path, label_substring):
 
     worker = partial(process_rtstruct, label_substring=label_substring)
 
-    with ProcessPoolExecutor() as executor:
-        list(tqdm(executor.map(worker, nifti_paths), total=len(nifti_paths),
-                  desc=f"Converting {name} RTSTRUCT files"))
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
+        results = list(tqdm(executor.map(worker, nifti_paths), total=len(nifti_paths),
+                            desc=f"Converting {name} RTSTRUCT files"))
+    report_dropped(name, "RTSTRUCT conversion", results, len(nifti_paths))
 
 def reorder_files_and_json_inplace(image_dir, json_path):
     # Load JSON
@@ -643,7 +717,7 @@ def convert_msd(name, target, subdir, images_dir='imagesTr', labels_dir='labelsT
             filename_map = json.load(f)
     lock = threading.Lock()
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         list(tqdm(
             executor.map(lambda args: process_file_msd(*args, converted_path, filename_map, lock, target, images_dir, labels_dir),
                          [(file, idx) for idx, file in enumerate(image_paths, start=start)]),
@@ -673,7 +747,7 @@ def align_label_to_image(image_path, label_path, aligned_label_path):
     # Load label and IMMEDIATELY force it to use image's geometry
     label = nib.load(label_path)
     if len(label.shape) == 4:
-        label_data = label_data[..., 0]
+        label_data = label.get_fdata()[..., 0]
     else:
         label_data = label.get_fdata()
     
@@ -755,7 +829,7 @@ def align_all_pairs(converted_path, max_workers=None, show_progress=True):
     if show_progress:
         print(f"Processing with {max_workers or 'all available'} workers...")
     
-    with ProcessPoolExecutor(max_workers=max_workers) as executor:
+    with ProcessPoolExecutor(max_workers=max_workers or worker_count()) as executor:
         # Submit all tasks
         futures = {executor.submit(process_single_pair, pair): pair for pair in pairs}
         

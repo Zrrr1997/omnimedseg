@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import shutil
 from omnimedseg.utils.dataset_utils import *
@@ -8,6 +9,9 @@ import SimpleITK as sitk
 from tqdm import tqdm
 from functools import partial
 from concurrent.futures import ThreadPoolExecutor, as_completed
+
+ULS_SUBDIRS = ['novel_data/ULS23_DeepLesion3D', 'novel_data/ULS23_Radboudumc_Bone', 'novel_data/ULS23_Radboudumc_Pancreas', 'processed_data/fully_annotated/kits21', 'processed_data/fully_annotated/LIDC-IDRI', 'processed_data/fully_annotated/LiTS', 'processed_data/fully_annotated/MDSC_Task06_Lung', 'processed_data/fully_annotated/MDSC_Task07_Pancreas', 'processed_data/fully_annotated/MDSC_Task10_Colon', 'processed_data/fully_annotated/NIH_LN_ABD', 'processed_data/fully_annotated/NIH_LN_MED']
+
 
 def process_file_uls(idx_file_pair, extracted_base, converted_path, label_classes):
     idx, file = idx_file_pair
@@ -36,20 +40,23 @@ def convert_uls():
 
     extracted_base = os.path.join(data_root(), 'CT', 'ULS', 'extracted', 'ULS23')
 
-    '''
-    for subdir in ['novel_data/ULS23_DeepLesion3D', 'novel_data/ULS23_Radboudumc_Bone', 'novel_data/ULS23_Radboudumc_Pancreas', 'processed_data/fully_annotated/kits21', 'processed_data/fully_annotated/LIDC-IDRI', 'processed_data/fully_annotated/LiTS', 'processed_data/fully_annotated/MDSC_Task06_Lung', 'processed_data/fully_annotated/MDSC_Task07_Pancreas', 'processed_data/fully_annotated/MDSC_Task10_Colon', 'processed_data/fully_annotated/NIH_LN_ABD', 'processed_data/fully_annotated/NIH_LN_MED']:
-        unzip_file(os.path.join(extracted_base, subdir, 'images.zip'), os.path.join(extracted_base, subdir))
-    
+    # Each subset ships its images (and, in the GitHub repo, its labels) as inner zip archives.
+    for subdir in ULS_SUBDIRS:
+        subset = os.path.join(extracted_base, subdir)
+        if not os.path.isdir(os.path.join(subset, 'images')):
+            unzip_file(os.path.join(subset, 'images.zip'), subset)
+
     extracted_base_labels = os.path.join(data_root(), 'CT', 'ULS', 'extracted', 'ULS23-main', 'annotations', 'ULS23')
-    for subdir in ['novel_data/ULS23_DeepLesion3D', 'novel_data/ULS23_Radboudumc_Bone', 'novel_data/ULS23_Radboudumc_Pancreas', 'processed_data/fully_annotated/kits21', 'processed_data/fully_annotated/LIDC-IDRI', 'processed_data/fully_annotated/LiTS', 'processed_data/fully_annotated/MDSC_Task06_Lung', 'processed_data/fully_annotated/MDSC_Task07_Pancreas', 'processed_data/fully_annotated/MDSC_Task10_Colon', 'processed_data/fully_annotated/NIH_LN_ABD', 'processed_data/fully_annotated/NIH_LN_MED']:
-        zip_files = [os.path.join(extracted_base_labels, subdir, 'labels', el) for el in os.listdir(os.path.join(extracted_base_labels, subdir, 'labels')) if '.zip' in el]
-        for zip_file in zip_files:
-            unzip_file(zip_file, os.path.join(extracted_base_labels, subdir, 'labels'), verbose=False)
-    '''
+    for subdir in ULS_SUBDIRS:
+        label_dir = os.path.join(extracted_base_labels, subdir, 'labels')
+        for zip_file in sorted(el for el in os.listdir(label_dir) if el.endswith('.zip')):
+            zip_path = os.path.join(label_dir, zip_file)
+            if not is_unzipped(label_dir, zip_path):
+                unzip_file(zip_path, label_dir, verbose=False)
 
 
     image_paths = []
-    for subdir in ['novel_data/ULS23_DeepLesion3D', 'novel_data/ULS23_Radboudumc_Bone', 'novel_data/ULS23_Radboudumc_Pancreas', 'processed_data/fully_annotated/kits21', 'processed_data/fully_annotated/LIDC-IDRI', 'processed_data/fully_annotated/LiTS', 'processed_data/fully_annotated/MDSC_Task06_Lung', 'processed_data/fully_annotated/MDSC_Task07_Pancreas', 'processed_data/fully_annotated/MDSC_Task10_Colon', 'processed_data/fully_annotated/NIH_LN_ABD', 'processed_data/fully_annotated/NIH_LN_MED']:
+    for subdir in ULS_SUBDIRS:
         image_paths += [os.path.join(extracted_base, subdir, 'images', el) for el in os.listdir(os.path.join(extracted_base, subdir, 'images')) if '.nii.gz' in el]
     image_paths = [el for el in image_paths if os.path.exists(el.replace('/ULS23/', '/ULS23-main/annotations/ULS23/').replace('/images/', '/labels/'))]
     
@@ -64,7 +71,7 @@ def convert_uls():
     filename_map = {}
 
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_fn, task) for task in tasks]
         results = []
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing ULS images"):

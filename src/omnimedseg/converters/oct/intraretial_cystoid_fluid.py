@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import json
@@ -35,21 +36,17 @@ def convert_intraretinal_cystoid_fluid():
     image_files = [os.path.join(extracted_base, f) for f in os.listdir(extracted_base)]
     class_mapping = load_class_mapping(os.path.join(data_root(), 'OCT', 'INTRARETINAL_CYSTOID_FLUID', 'extracted', 'meta.json'))
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = {
             executor.submit(process_image, file, idx, converted_path, class_mapping): idx
             for idx, file in enumerate(image_files)
         }
 
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing INTRARETINAL_CYSTOID_FLUID images"):
-            idx = futures[future]
-            try:
-                filename, file, label_file = future.result()
-                filename_map[filename] = {
-                    'image': file,
-                    'intraretinal_fluid': label_file,
-                }
-            except Exception as e:
-                print(f"Error processing file {image_files[idx]}: {e}")
+            filename, file, label_file = future.result()
+            filename_map[filename] = {
+                'image': file,
+                'intraretinal_fluid': label_file,
+            }
 
     save_mapping(converted_path, filename_map)

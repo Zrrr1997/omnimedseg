@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 from tqdm import tqdm
@@ -18,7 +19,7 @@ def convert_ccagt():
         7: 'white_blood_cell'
     }
     all_labels = list(label_names.values())
-    ensure_directories(converted_path, all_labels + ['images'])
+    ensure_directories(converted_path, all_labels)
 
     extracted_base = os.path.join(data_root(), 'Microscopy', 'CCAGT', 'extracted', 'wg4bpm33hj-2', 'images')
     extract_archives(extracted_base)
@@ -69,7 +70,7 @@ def convert_ccagt():
 
         return filename, mapping
 
-    with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_image, (idx, file)) for idx, file in enumerate(all_image_files)]
 
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing CCAGT images"):

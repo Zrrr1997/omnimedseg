@@ -3,7 +3,7 @@ modality: Dermoscopy
 download:
   method: auto
   urls:
-  - https://assets.supervisely.com/remote/eyJsaW5rIjogImZzOi8vYXNzZXRzLzEzMjFfQWNjdXJhdGUgTmV2dXMgU2hhcGVzL2FjY3VyYXRlLW5ldnVzLXNoYXBlcy1EYXRhc2V0TmluamEudGFyIiwgInNpZyI6ICJwb1RpL1QwaFhTbEVyMFdjSVVwUW5aWlpFVXVtaGF3RlZ4d2ZjWWxCUlJrPSJ9
+  - https://datasetninja.com/accurate-nevus-shapes
 extract:
   filter_patterns: []
   new_folder: false

@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import shutil
 from omnimedseg.utils.dataset_utils import *
@@ -9,15 +10,27 @@ from tqdm import tqdm
 from functools import partial
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-def process_file_abdomen_1k(idx_file_pair, extracted_base, converted_path, label_classes):
-    idx, file = idx_file_pair
+def find_mask_dir(extracted_base):
+    """Folder with the Case_XXXXX.nii.gz masks.
+
+    Mask.7z on Zenodo has the masks at its root, so they land directly in extracted/;
+    older copies had them in a Mask/ folder.
+    """
+    mask_dir = os.path.join(extracted_base, 'Mask')
+    return mask_dir if os.path.isdir(mask_dir) else extracted_base
+
+
+def mask_path(image_path, mask_dir):
+    """Case_00001_0000.nii.gz -> <mask_dir>/Case_00001.nii.gz"""
+    return os.path.join(mask_dir, os.path.basename(image_path).replace('_0000.nii.gz', '.nii.gz'))
+
+
+def process_file_abdomen_1k(task, converted_path, label_classes):
+    idx, file, label_file = task
     filename = f"{idx:06d}.nii.gz"
     out_image_path = os.path.join(converted_path, 'images', filename)
     if os.path.exists(file):
         shutil.move(file, out_image_path)
-
-    base_path = os.path.basename(os.path.dirname(file))
-    label_file = file.replace(base_path, 'Mask').replace('_0000.nii.gz', '.nii.gz')
 
     label = sitk.ReadImage(label_file)
 
@@ -40,24 +53,23 @@ def convert_abdomen_1k():
     ensure_directories(converted_path, label_classes)
 
     extracted_base = os.path.join(data_root(), 'CT', 'ABDOMEN_1K', 'extracted')
-    image_paths = []
+    mask_dir = find_mask_dir(extracted_base)
+    pairs = []
     for i in range(1, 4):
-        image_paths += sorted([
-            os.path.join(extracted_base, f'AbdomenCT-1K-ImagePart{i}',f)
-            for f in os.listdir(os.path.join(extracted_base,  f'AbdomenCT-1K-ImagePart{i}'))
-            if '.nii.gz' in f and os.path.exists(os.path.join(extracted_base, 'Mask', f.replace('_0000.nii.gz', '.nii.gz')))
-        ])
+        part = os.path.join(extracted_base, f'AbdomenCT-1K-ImagePart{i}')
+        for f in sorted(os.listdir(part)):
+            if f.endswith('_0000.nii.gz') and os.path.exists(mask_path(f, mask_dir)):
+                pairs.append((os.path.join(part, f), mask_path(f, mask_dir)))
 
-    tasks = [(i, path) for i, path in enumerate(image_paths)]
+    tasks = [(i, image, mask) for i, (image, mask) in enumerate(pairs)]
 
     # Use partial to pass static args
-    process_fn = partial(process_file_abdomen_1k, extracted_base=extracted_base,
-                         converted_path=converted_path, label_classes=label_classes)
+    process_fn = partial(process_file_abdomen_1k, converted_path=converted_path, label_classes=label_classes)
 
     filename_map = {}
 
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_fn, task) for task in tasks]
         results = []
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing ABDOMEN_1K images"):

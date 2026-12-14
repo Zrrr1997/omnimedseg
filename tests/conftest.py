@@ -15,3 +15,14 @@ def _default_data_root(monkeypatch):
     monkeypatch.setattr(paths, "_data_root", None)
     yield
     monkeypatch.setattr(paths, "_data_root", None)
+
+
+@pytest.fixture(autouse=True)
+def _default_workers(monkeypatch):
+    """Every test starts from the default worker count, regardless of the caller's environment."""
+    from omnimedseg.core import workers
+
+    monkeypatch.delenv(workers.ENV_VAR, raising=False)
+    monkeypatch.setattr(workers, "_workers", None)
+    yield
+    monkeypatch.setattr(workers, "_workers", None)

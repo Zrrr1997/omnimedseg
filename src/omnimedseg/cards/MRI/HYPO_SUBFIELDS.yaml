@@ -3,7 +3,7 @@ modality: MRI
 download:
   method: auto
   urls:
-  - https://plus.figshare.com/articles/dataset/A_paired_dataset_of_multi-modal_MRI_at_3_Tesla_and_7_Tesla_with_manual_hippocampal_subfield_segmentations_on_7T_T2-weighted_images/26075713
+  - https://figshare.com/ndownloader/files/50052801
 extract:
   filter_patterns: []
   new_folder: false
@@ -24,4 +24,5 @@ source:
     }
 radar_doi: 10.35097/4enuc2h4846kegka
 depends_on: []
-notes: null
+notes: Downloads only hippo_subfield.zip (12 GB), which holds the 7T T2w images and the masks. The Figshare record has another
+  93 GB of raw 3T and 7T scans that the converter does not use.

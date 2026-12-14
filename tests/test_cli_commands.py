@@ -50,10 +50,13 @@ def test_list_modality_and_alias(tmp_path):
 
 def test_list_shows_local_status(tmp_path):
     (tmp_path / "root" / "Fundus" / "HRF" / "converted").mkdir(parents=True)
+    (tmp_path / "root" / "Fundus" / "FIVES" / "converted").mkdir(parents=True)
+    (tmp_path / "root" / "Fundus" / "FIVES" / "converted.incomplete").write_text("")
     rows = json.loads(run("list", "-m", "Fundus", "--format", "json", "--data-root", str(tmp_path / "root"),
                           cwd=tmp_path).stdout)
     status = {r["name"]: r["local"] for r in rows}
     assert status["HRF"] == "converted" and status["STARE"] == "-"
+    assert status["FIVES"] == "incomplete"
 
 
 def test_info_is_case_insensitive(tmp_path):

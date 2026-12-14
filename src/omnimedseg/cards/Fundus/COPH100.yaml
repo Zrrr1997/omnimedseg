@@ -4,6 +4,7 @@ download:
   method: auto
   urls:
   - https://doi.org/10.6084/m9.figshare/27061084
+  - https://figshare.com/ndownloader/files/43152757
 extract:
   filter_patterns: []
   new_folder: false
@@ -24,4 +25,7 @@ source:
     }
 radar_doi: 10.35097/mkxqraa69emyrzre
 depends_on: []
-notes: null
+notes: COph100 contains the vessel masks only. The fundus images are taken from the RIDIRP
+  dataset "Retinal Image Dataset of Infants and ROP in One Folder without Images' Captions"
+  (https://doi.org/10.6084/m9.figshare.24565819, CC0), downloaded as images_stack_without_captions.zip
+  (2.6 GB).

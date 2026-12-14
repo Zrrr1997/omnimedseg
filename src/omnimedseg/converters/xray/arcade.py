@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -68,7 +69,7 @@ def convert_arcade():
                 idx += 1
 
     results = []
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         for result in tqdm(executor.map(process_image_task, tasks), total=len(tasks), desc="Processing ARCADE images"):
             results.append(result)
 

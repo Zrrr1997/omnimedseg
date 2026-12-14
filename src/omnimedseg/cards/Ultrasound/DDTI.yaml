@@ -3,7 +3,9 @@ modality: Ultrasound
 download:
   method: auto
   urls:
-  - http://cimalab.unal.edu.co/applications/thyroid/thyroid.zip
+  - https://web.archive.org/web/20240728013736id_/http://cimalab.unal.edu.co/applications/thyroid/thyroid.zip
+  sha256:
+    thyroid.zip: 51803c845c16d52e7241c7400e75c6475e3a3edcdeaa9a831ca51851a544ddad
 extract:
   filter_patterns: []
   new_folder: false
@@ -25,4 +27,4 @@ source:
     }
 radar_doi: 10.35097/qccrp1pkbk1j0dq0
 depends_on: []
-notes: null
+notes: 'Downloaded from the Internet Archive snapshot (2024-07-28) of the official CIMALab file http://cimalab.unal.edu.co/applications/thyroid/thyroid.zip, which is offline; the project page https://cimalab.unal.edu.co/projects/detail/20/ no longer links to the data.'

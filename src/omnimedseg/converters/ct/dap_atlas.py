@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import numpy as np
 from tqdm import tqdm
@@ -66,7 +67,7 @@ def convert_dap_atlas():
 
     # Replace this block in convert_dap_atlas():
     filename_map = {}
-    with ThreadPoolExecutor(max_workers=os.cpu_count()) as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         for filename, data in tqdm(executor.map(process_dap_atlas_case, args_list),
                                 total=len(args_list),
                                 desc="Processing DAP_ATLAS images"):

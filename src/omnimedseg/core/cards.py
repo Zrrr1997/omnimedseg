@@ -26,6 +26,7 @@ class Download(_Strict):
     method: Literal["auto", "manual"] = "auto"
     urls: List[str] = Field(min_length=1)
     instructions: Optional[str] = None  # required for manual downloads
+    sha256: Dict[str, str] = {}  # expected SHA-256 per downloaded file name, checked after download
 
     @model_validator(mode="after")
     def _manual_needs_instructions(self):

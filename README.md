@@ -130,13 +130,17 @@ conda activate omnimedseg
 git clone https://github.com/Zrrr1997/omnimedseg.git
 cd omnimedseg
 
-# Install the package (all dependencies are declared in pyproject.toml)
-pip install -e .
+# Install the package with the tested versions of the conversion tools
+pip install -e . -c constraints.txt
 
 # Install system dependencies (7zip, unrar, dcm2niix, plastimatch)
 sh scripts/install_tools.sh
 source setup_path.sh
 ```
+
+> **Versions:** `pyproject.toml` only sets minimum versions. `constraints.txt` pins the versions the
+> converters were validated with, notably dcm2niix, dcmqi, SimpleITK and platipy for the DICOM
+> datasets. `pip install -e .` without it installs the newest releases, which usually work too.
 
 > **Older Linux (glibc < 2.28, e.g. Ubuntu 18.04):** use `pip install --prefer-binary -e .`
 > so pip picks prebuilt wheels instead of trying to compile `pyarrow` from source.
@@ -144,7 +148,6 @@ source setup_path.sh
 Optional extras:
 
 ```bash
-pip install -e ".[datasetninja]"   # needed only for INTRARETINAL_CYSTOID_FLUID (datasetninja.com)
 pip install -e ".[dev]"            # pytest, for running the test suite
 ```
 
@@ -207,6 +210,20 @@ location, e.g. scratch space on a cluster, pass `--data-root` or set an environm
 omnimedseg prepare PAPILA --data-root /scratch/$USER/omnimedseg
 # or, for all commands in this shell:
 export OMNIMEDSEG_DATA_ROOT=/scratch/$USER/omnimedseg
+```
+
+### Memory and parallel workers
+
+Conversion runs several images or volumes in parallel, and each worker holds its data in memory.
+By default OmniMedSeg uses one worker per 4 GB of memory that is free when the conversion starts,
+at most one per CPU core, so closing other programs can allow more workers. If a large CT or
+MRI dataset still runs out of memory (the conversion stops with `BrokenProcessPool` or the process
+is killed), use fewer workers; on a large machine you can use more:
+
+```bash
+omnimedseg prepare TOTAL_SEGMENTATOR --workers 2
+# or, for all commands in this shell:
+export OMNIMEDSEG_WORKERS=2
 ```
 
 ### Cite what you used
@@ -352,6 +369,8 @@ Some sources can no longer be downloaded automatically (currently: **BUSI**). Fo
 (e.g. `datasets/Ultrasound/BUSI/Dataset_BUSI.zip`); once it is there, the same command extracts it and
 `omnimedseg convert BUSI` works as usual. Failed or partial conversions are moved to `converted.failed/` and raw data is
 kept, so nothing has to be downloaded twice.
+If a conversion is killed (closed session, out of memory), a `converted.incomplete` file stays behind: `omnimedseg list` shows
+the dataset as `incomplete`, and the next `convert` or `prepare` converts it again.
 
 
 

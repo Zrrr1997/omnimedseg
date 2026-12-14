@@ -1,11 +1,12 @@
 name: SPINE
 modality: MRI
 download:
-  method: auto
+  method: manual
   urls:
   - http://www.cg.informatik.uni-siegen.de/data/Downloads/SpineDatasets.7z
   - http://www.cg.informatik.uni-siegen.de/data/Downloads/SpineSegmented.7z
   - http://www.cg.informatik.uni-siegen.de/data/Downloads/SpineSource.7z
+  instructions: The Siegen download server (www.cg.informatik.uni-siegen.de) is offline and no public copy is known. If you have SpineDatasets.7z, SpineSegmented.7z and SpineSource.7z, place them in datasets/MRI/SPINE/
 extract:
   filter_patterns: []
   new_folder: false
@@ -32,4 +33,4 @@ source:
     }
 radar_doi: 10.35097/4enuc2h4846kegka
 depends_on: []
-notes: null
+notes: 'TODO: source offline (checked 2026-12-10). Not in the Wayback Machine (only the project page is archived), not on SpineWeb (Dataset 11; domain gone), not on the first author''s GitHub. Retry the Wayback Machine later; candidate for a RADAR-based fetch. Data license unclear (only a citation request).'

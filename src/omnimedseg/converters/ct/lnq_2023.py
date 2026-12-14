@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 from omnimedseg.utils.dataset_utils import *
 from omnimedseg.converters.utils_ct import *
@@ -11,8 +12,8 @@ def convert_lnq_2023():
 
     compressed_base = os.path.join(data_root(), 'CT', 'LNQ_2023', 'compressed')
     extracted_base = os.path.join(data_root(), 'CT', 'LNQ_2023', 'extracted')
-    #unzip_tcia(extracted_base, compressed_base)
-    #convert_extracted_dicoms('LNQ_2023', extracted_base, converted_path)
+    unzip_tcia(extracted_base, compressed_base)
+    convert_extracted_dicoms('LNQ_2023', extracted_base, converted_path)
     convert_dicom_segs('LNQ_2023', converted_path)
 
     match_and_save_niftis('LNQ_2023', converted_path, 'dicom_seg', None)
@@ -25,7 +26,7 @@ def convert_dicom_segs(name, converted_path):
 
     worker = partial(process_dicom_seg)
 
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         list(tqdm(executor.map(worker, nifti_paths), total=len(nifti_paths),
                   desc=f"Converting {name} DICOM_SEG files"))
 

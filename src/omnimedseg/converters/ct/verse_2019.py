@@ -1,18 +1,21 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
+import glob
+from collections import defaultdict
 import numpy as np
 from tqdm import tqdm
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from omnimedseg.utils.dataset_utils import *
 from omnimedseg.converters.utils_ct import *
+from omnimedseg.converters.ct.verse_labels import VERSE_LABELS
 
 def convert_verse_2019():
     converted_path = os.path.join(data_root(), 'CT', 'VERSE_2019', 'converted')
 
     # Create label mapping
-    label_map = {i: f'C{i}' if i < 8 else f'T{i}' if i < 20 else f'L{i}' if i < 26 else 'T13'
-                 for i in range(1, 29) if i != 27}
+    label_map = VERSE_LABELS
     label_classes = list(label_map.values())
     ensure_directories(converted_path, label_classes)
 
@@ -58,7 +61,7 @@ def convert_verse_2019():
 
         return filename, temp_dict, split
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_file, (idx, file)) for idx, file in enumerate(image_paths)]
         for f in tqdm(as_completed(futures), total=len(futures), desc="Processing VERSE_2019 images"):
             filename, temp_dict, split = f.result()

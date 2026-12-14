@@ -4,7 +4,7 @@ download:
   method: manual
   urls:
   - https://scholar.cu.edu.eg/Dataset_BUSI.zip
-  instructions: The original BUSI download (https://scholar.cu.edu.eg/Dataset_BUSI.zip) is offline. Obtain Dataset_BUSI.zip (Al-Dhabyani et al., Data in Brief 28, 2020, doi:10.1016/j.dib.2019.104863) and place it at datasets/Ultrasound/BUSI/Dataset_BUSI.zip
+  instructions: Cairo University puts a reCAPTCHA security check in front of scholar.cu.edu.eg, so the file cannot be fetched by script. Open https://scholar.cu.edu.eg/Dataset_BUSI.zip in a browser, pass the check, and place the zip at datasets/Ultrasound/BUSI/Dataset_BUSI.zip (Al-Dhabyani et al., Data in Brief 28, 2020, doi:10.1016/j.dib.2019.104863)
 extract:
   filter_patterns: []
   new_folder: false

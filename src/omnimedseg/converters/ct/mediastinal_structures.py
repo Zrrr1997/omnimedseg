@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import shutil
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -54,7 +55,7 @@ def convert_mediastinal_structures():
 
     filename_map = {}
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(_process_mediastinal_structures, (i, file, converted_path)) for i, file in enumerate(image_paths)]
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing MEDIASTINAL_STRUCTURES images"):
             filename, mapping = future.result()

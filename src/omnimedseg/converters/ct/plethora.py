@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 from omnimedseg.utils.dataset_utils import *
 from omnimedseg.converters.utils_ct import *
@@ -14,8 +15,8 @@ def convert_plethora():
 
     compressed_base = os.path.join(data_root(), 'CT', 'PLETHORA', 'compressed')
     extracted_base = os.path.join(data_root(), 'CT', 'PLETHORA', 'extracted')
-    #unzip_tcia(extracted_base, compressed_base)
-    #convert_extracted_dicoms('PLETHORA', extracted_base, converted_path)
+    unzip_tcia(extracted_base, compressed_base)
+    convert_extracted_dicoms('PLETHORA', extracted_base, converted_path)
     match_plethora()
 
 
@@ -80,7 +81,7 @@ def match_plethora():
     patients = os.listdir(nifti_dir)
     filename_map = {}
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = {executor.submit(process_patient, patient, idx, nifti_dir, converted_path, extracted_base): patient
                    for idx, patient in enumerate(patients)}
 

@@ -2,6 +2,12 @@
 
 import os
 
+import cv2
+import numpy as np
+
+# a real 1x1 0/255 PNG: the pipeline decodes 2D label masks after conversion
+_PNG = cv2.imencode(".png", np.full((1, 1), 255, np.uint8))[1].tobytes()
+
 from omnimedseg.core import paths
 
 
@@ -36,8 +42,16 @@ def test_pipeline_uses_data_root(tmp_path, monkeypatch):
     cwd.mkdir()
     monkeypatch.chdir(cwd)
     paths.set_data_root(str(root))
-    monkeypatch.setattr(pipeline, "convert_dataset",
-                        lambda m, d: os.makedirs(os.path.join(paths.data_root(), m, d, "converted")))
+    def fake_convert(modality, dataset):
+        out = os.path.join(paths.data_root(), modality, dataset, "converted")
+        for sub in ("images", os.path.join("labels", "vessel")):
+            os.makedirs(os.path.join(out, sub))
+            with open(os.path.join(out, sub, "000000.png"), "wb") as f:
+                f.write(_PNG)
+        with open(os.path.join(out, "filename_map.json"), "w") as f:
+            f.write('{"000000.png": {}}')
+
+    monkeypatch.setattr(pipeline, "convert_dataset", fake_convert)
     pipeline.process_datasets(["HRF"], "Fundus", convert=True)
     assert (root / "Fundus" / "HRF" / "converted").is_dir()
     assert not raw.exists()  # raw data removed under the root after success

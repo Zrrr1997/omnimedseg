@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 from omnimedseg.utils.dataset_utils import *
 from omnimedseg.converters.utils_ct import *
@@ -29,7 +30,7 @@ def convert_dicom_segs(name, converted_path):
 
     worker = partial(process_dicom_seg)
 
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=worker_count()) as executor:
         list(tqdm(executor.map(worker, nifti_paths), total=len(nifti_paths),
                   desc=f"Converting {name} DICOM_SEG files"))
 
@@ -41,7 +42,7 @@ def process_dicom_seg(path):
         seg_src = os.path.join(os.path.join(data_root(), 'CT', 'CT_LYMPH_NODES', 'extracted', 'MED_ABD_LYMPH_MASKS', os.path.basename(path), f'{os.path.basename(path)}_mask.nii.gz'))
         shutil.copy(seg_src, os.path.join(path, 'dicom_seg_0.nii.gz'))
         seg = sitk.ReadImage(os.path.join(path, 'dicom_seg_0.nii.gz'))
-        seg_binary = sitk.BinaryThreshold(seg, lowerThreshold=1, upperThreshold=65535, insideValue=1, outsideValue=0)
+        seg_binary = sitk.Cast(sitk.NotEqual(seg, 0), sitk.sitkUInt8)  # any label value; a fixed upper threshold fails for small integer types
         sitk.WriteImage(seg_binary, os.path.join(path, 'dicom_seg_0.nii.gz'))    
         log_file = os.path.join(path, 'log.txt')
         with open(log_file, 'a+') as f:

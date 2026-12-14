@@ -25,9 +25,11 @@ dependencies = [
     "numpy>=1.24",
     "scipy>=1.10",
     "pandas>=2.0",
+    "openpyxl>=3.1",  # pandas.read_excel (HCC_TACE_SEG)
     "opencv-python>=4.8",
     "Pillow>=10.0",
     "scikit-image>=0.21",
+    "tifffile>=2023.1",  # TIFFs that OpenCV misreads (CVC_CLINICDB)
     "matplotlib>=3.7",
     "connected-components-3d>=3.12",
     # medical formats
@@ -44,7 +46,6 @@ dependencies = [
     "urllib3>=2.0",
     "gdown>=5.0,<6",  # gdown 6 removed `fuzzy=`, which download_datasets.py relies on
     "tcia_utils>=2.4.20",
-    "isic-cli>=12.4.0",
     "undetected-chromedriver>=3.5",
     "rarfile>=4.2",
     "xmltodict>=0.13",
@@ -57,8 +58,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Only needed for datasets hosted on datasetninja.com (INTRARETINAL_CYSTOID_FLUID); pulls in supervisely.
-datasetninja = ["dataset-tools"]
 dev = ["pytest>=8.0"]
 
 [project.urls]

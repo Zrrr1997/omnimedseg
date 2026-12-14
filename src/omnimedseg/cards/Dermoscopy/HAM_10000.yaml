@@ -3,7 +3,9 @@ modality: Dermoscopy
 download:
   method: auto
   urls:
-  - https://dataverse.harvard.edu/api/access/dataset/:persistentId/?persistentId=doi:10.7910/DVN/DBW86T&format=original
+  - https://dataverse.harvard.edu/api/access/datafile/3172585
+  - https://dataverse.harvard.edu/api/access/datafile/3172584
+  - https://dataverse.harvard.edu/api/access/datafile/3838943
 extract:
   filter_patterns: []
   new_folder: false
@@ -30,4 +32,5 @@ source:
     }
 radar_doi: 10.35097/j3ntzrcmepaygjxv
 depends_on: []
-notes: null
+notes: Links the two image zips and the lesion masks directly; Dataverse times out (504) when asked to zip the whole
+  dataset. The ISIC 2018 test images are left out because they have no masks.

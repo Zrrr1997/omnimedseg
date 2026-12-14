@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import numpy as np
 from tqdm import tqdm
@@ -43,7 +44,7 @@ def convert_isles_2022():
 
         return filename, {'image': file, 'stroke_lesion': label_file}
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_file, (idx, file)) for idx, file in enumerate(image_paths)]
         for f in tqdm(as_completed(futures), total=len(futures), desc="Processing ISLES_2022 images"):
             filename, temp_dict = f.result()
@@ -78,7 +79,7 @@ def resample_seg_to_image(seg_path, image_path, output_path):
 
     seg_resampled = resampler.Execute(seg)
     # Make binary: 0 for background, 1 for any label
-    seg_binary = sitk.BinaryThreshold(seg_resampled, lowerThreshold=1, upperThreshold=65535, insideValue=1, outsideValue=0)
+    seg_binary = sitk.Cast(sitk.NotEqual(seg_resampled, 0), sitk.sitkUInt8)  # any label value; a fixed upper threshold fails for small integer types
 
     # Save output
     sitk.WriteImage(seg_binary, output_path)

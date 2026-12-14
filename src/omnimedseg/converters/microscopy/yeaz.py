@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -37,7 +38,7 @@ def convert_yeaz():
 
     args_list = [(idx, file, converted_path) for idx, file in enumerate(image_files)]
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         results = list(tqdm(executor.map(process_image, args_list), total=len(args_list), desc="Processing YEAZ images"))
 
     for filename, mapping in results:

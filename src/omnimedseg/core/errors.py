@@ -13,6 +13,10 @@ class ManualDownloadRequired(OmniMedSegError):
     """The dataset cannot be downloaded automatically; the user has to fetch it."""
 
 
+class ConversionError(OmniMedSegError):
+    """A converter finished without error but produced unusable output (e.g. no images)."""
+
+
 class ConverterNotFoundError(OmniMedSegError, LookupError):
     """No converter function exists for the requested dataset."""
 

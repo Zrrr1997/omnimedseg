@@ -3,7 +3,9 @@ modality: Fundus
 download:
   method: auto
   urls:
-  - https://researchinnovation.kingston.ac.uk/files/40659508/CHASEDB1.zip
+  - https://web.archive.org/web/20220325234500id_/https://researchdata.kingston.ac.uk/96/1/CHASEDB1.zip
+  sha256:
+    CHASEDB1.zip: bb750b73633492d700e56d91578ee3cdb7e4dbd08279e7465583e9efd26790b6
 extract:
   filter_patterns: []
   new_folder: false
@@ -26,4 +28,4 @@ source:
     }
 radar_doi: 10.35097/mkxqraa69emyrzre
 depends_on: []
-notes: 'Alternative URL (previously used): https://researchdata.kingston.ac.uk/96/1/CHASEDB1.zip'
+notes: 'Downloaded from the Internet Archive snapshot of the official Kingston file (2022-03-25), because the current Kingston page (https://researchinnovation.kingston.ac.uk/files/40659508/CHASEDB1.zip) requires a Cloudflare human check. The checksum matches the official archive.'

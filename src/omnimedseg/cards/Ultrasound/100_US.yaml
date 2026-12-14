@@ -1,10 +1,11 @@
 name: 100_US
 modality: Ultrasound
 download:
-  method: auto
+  method: manual
   urls:
-  - https://www.researchgate.net/profile/Jan-Egger-2/publication/329586355_100_2D_US_Images_and_Tumor_Segmentation_Masks/data/5c10ddd4a6fdcc494fede23a/105-US-Images.zip?_tp=eyJjb250ZXh0Ijp7ImZpcnN0UGFnZSI6InB1YmxpY2F0aW9uIiwicGFnZSI6InB1YmxpY2F0aW9uIiwicG9zaXRpb24iOiJwYWdlQ29udGVudCJ9fQ
-  - https://www.researchgate.net/profile/Jan-Egger-2/publication/329586355_100_2D_US_Images_and_Tumor_Segmentation_Masks/data/5c10df354585157ac1bbfa72/105-US-Masks.zip?_tp=eyJjb250ZXh0Ijp7ImZpcnN0UGFnZSI6InB1YmxpY2F0aW9uIiwicGFnZSI6InB1YmxpY2F0aW9uIiwicG9zaXRpb24iOiJwYWdlQ29udGVudCJ9fQ
+  - https://www.researchgate.net/profile/Jan-Egger-2/publication/307907688_Ultrasound_Liver_Tumor_Datasets_Segmentations/data/57d16c5f08ae601b39a1c7e3/Ultrasound-Liver-Tumor-Datasets.zip
+  - https://www.researchgate.net/profile/Jan-Egger-2/publication/307907688_Ultrasound_Liver_Tumor_Datasets_Segmentations/data/5c00ffe4a6fdcc1b8d4ac3a0/Ultrasound-Liver-Tumor-Dataset-Segmentations.zip
+  instructions: ResearchGate refuses scripted downloads. Open https://www.researchgate.net/publication/307907688_Ultrasound_Liver_Tumor_Datasets_Segmentations in a browser, download Ultrasound-Liver-Tumor-Datasets.zip (images) and Ultrasound-Liver-Tumor-Dataset-Segmentations.zip (masks), and place both in datasets/Ultrasound/100_US/
 extract:
   filter_patterns: []
   new_folder: false
@@ -13,8 +14,8 @@ license:
   text: Please see https://www.researchgate.net/publication/307907688_Ultrasound_Liver_Tumor_Datasets_Segmentations for licensing details
   non_commercial: null
 source:
-  homepage: null
+  homepage: https://www.researchgate.net/publication/307907688_Ultrasound_Liver_Tumor_Datasets_Segmentations
   citation: null
 radar_doi: 10.35097/qccrp1pkbk1j0dq0
 depends_on: []
-notes: null
+notes: "TODO: ResearchGate blocks scripted downloads (Cloudflare CAPTCHA) and no other source exists (searched web, HF, Zenodo, Figshare on 2026-12-10). Candidate for a RADAR-based fetch of the converted data."

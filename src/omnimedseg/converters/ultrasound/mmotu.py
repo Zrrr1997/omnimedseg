@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os
 import cv2
 import numpy as np
@@ -33,7 +34,7 @@ def convert_mmotu():
     for split in ['train', 'test']:
         image_files = [os.path.join(extracted_base, split, f'{split_map[split]}image', f) for f in os.listdir(os.path.join(extracted_base, split, f'{split_map[split]}image'))]
 
-        with ThreadPoolExecutor() as executor:
+        with ThreadPoolExecutor(max_workers=worker_count()) as executor:
             futures = {executor.submit(process_image, file, split, split_map, label_map, converted_path, idx + i): file for i, file in enumerate(image_files)}
 
             for future in tqdm(as_completed(futures), total=len(image_files), desc=f"Processing MMOTU {split} images"):

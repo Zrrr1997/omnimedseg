@@ -3,7 +3,7 @@ modality: Ultrasound
 download:
   method: auto
   urls:
-  - https://zenodo.org/api/records/8231412/files-archive
+  - https://zenodo.org/records/8231412/files/BUSBRA.zip?download=1
 extract:
   filter_patterns: []
   new_folder: false

@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os 
 import cv2
 from tqdm import tqdm
@@ -61,7 +62,7 @@ def convert_papila():
             'optic_disc': [label_path_exp_1_od, label_path_exp_2_od],
             'optic_cup': [label_path_exp_1_oc, label_path_exp_2_oc]
         }
-    with ThreadPoolExecutor(max_workers=8) as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         futures = [executor.submit(process_image, idx_file) for idx_file in indexed_files]
         for future in tqdm(as_completed(futures), total=len(futures), desc="Processing PAPILA images"):
             result = future.result()

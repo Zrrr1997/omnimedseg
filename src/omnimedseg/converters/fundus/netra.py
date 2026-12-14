@@ -1,4 +1,5 @@
 from omnimedseg.core.paths import data_root
+from omnimedseg.core.workers import worker_count
 import os 
 import cv2
 from tqdm import tqdm
@@ -77,7 +78,7 @@ def convert_netra():
 
     filename_map = {}
 
-    with ThreadPoolExecutor() as executor:
+    with ThreadPoolExecutor(max_workers=worker_count()) as executor:
         results = list(tqdm(executor.map(process_file_netra, args_list), total=len(args_list), desc="Processing NETRA images"))
 
     for result in results:
