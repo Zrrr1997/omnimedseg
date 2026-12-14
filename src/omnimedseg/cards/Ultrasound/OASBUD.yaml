@@ -26,4 +26,4 @@ source:
     }
 radar_doi: 10.35097/qccrp1pkbk1j0dq0
 depends_on: []
-notes: Converter not implemented yet (template in converters/ultrasound/oasbud.py). A converted version is available in the RADAR4KIT Ultrasound package.
+notes: Images are reconstructed from raw RF signals (envelope detection, 50 dB log compression, square pixels); see converters/ultrasound/oasbud.py.

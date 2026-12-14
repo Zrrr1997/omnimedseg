@@ -3,7 +3,7 @@ modality: XRay
 download:
   method: auto
   urls:
-  - https://assets.supervisely.com/remote/eyJsaW5rIjogImZzOi8vYXNzZXRzLzE1OThfVGVldGggU2VnbWVudGF0aW9uIG9uIERlbnRhbCBYLXJheSBJbWFnZXMvdGVldGgtc2VnbWVudGF0aW9uLW9uLWRlbnRhbC14LXJheS1pbWFnZXMtRGF0YXNldE5pbmphLnRhciIsICJzaWciOiAiRzlCdW93eXkvbnNLbGRkLzI2QVBEbC9DNnNSRklQMUFTN3hucFNUYTJ0OD0ifQ==
+  - https://datasetninja.com/teeth-segmentation
 extract:
   filter_patterns: []
   new_folder: false

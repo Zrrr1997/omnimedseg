@@ -167,15 +167,6 @@ def test_download_file_removes_truncated_file(tmp_path, monkeypatch):
     assert not dest.exists()
 
 
-def test_template_converter_fails_cleanly_and_keeps_raw_data(workdir):
-    """OASBUD has a card but only a template converter: conversion must fail without deleting raw data."""
-    raw = _make_raw(workdir, modality="Ultrasound", name="OASBUD")
-    with pytest.raises(PipelineError) as exc:
-        pipeline.process_datasets(["OASBUD"], "Ultrasound", convert=True)
-    assert isinstance(exc.value.failures["OASBUD"], NotImplementedError)
-    assert raw.is_dir()
-
-
 @pytest.mark.parametrize("n_images, n_labels", [(0, 0), (3, 0)])
 def test_empty_conversion_is_an_error(workdir, monkeypatch, n_images, n_labels):
     """A converter that finds nothing (wrong raw layout) must not be reported as a success."""

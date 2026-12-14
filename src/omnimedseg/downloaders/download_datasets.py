@@ -231,6 +231,34 @@ def handle_tcia(name, url, dest_folder):
     TCIASeriesHandler(name, url, dest_folder).process()
 
 
+_DATASETNINJA_TAR = re.compile(r'https://assets\.supervisely\.com/remote/[^"\s<>)\\]+?DatasetNinja\.tar%22')
+
+
+def datasetninja_tar_url(page_html):
+    """The Supervisely archive link on a datasetninja.com dataset page, or None."""
+    match = _DATASETNINJA_TAR.search(page_html)
+    return match.group(0) if match else None
+
+
+def handle_datasetninja(name, url, dest_folder):
+    """Download a datasetninja.com dataset (Supervisely format) and extract it into extracted/.
+
+    The archive link is read from the dataset page at download time: the links change over time
+    (the old ones in the dataset-tools package now return HTTP 400 or a disabled Dropbox page).
+    """
+    page_url = url[0] if isinstance(url, list) else url
+    tar_path = os.path.join(dest_folder, f'{name}.tar')
+    if not already_downloaded(tar_path):
+        response = requests.get(page_url, timeout=60)
+        response.raise_for_status()
+        tar_url = datasetninja_tar_url(response.text)
+        if tar_url is None:
+            raise DownloadError(f"{name}: no download link found on {page_url}")
+        if not download_file(tar_url, tar_path, name):
+            raise DownloadError(f"{name}: download from {tar_url} failed")
+    extract_all_zips(dest_folder, name)
+
+
 def handle_kits19(dest_folder):
     download_file('https://github.com/neheller/kits19/archive/refs/heads/master.zip', os.path.join(dest_folder, 'master.zip'), 'KITS19')
     extract_all_zips(dest_folder, 'KITS19')
@@ -934,9 +962,9 @@ class DatasetRegistry:
         'KITS19': handle_kits19,
         'KITS23': handle_kits23,
         'RESECT': handle_resect,
-        'INTRARETINAL_CYSTOID_FLUID': '_handle_intraretinal',
-        'NEVUS': '_handle_nevus',
-        'TEETH_SEG': '_handle_teeth_seg',
+        'INTRARETINAL_CYSTOID_FLUID': handle_datasetninja,
+        'NEVUS': handle_datasetninja,
+        'TEETH_SEG': handle_datasetninja,
         'BCN20000': '_handle_bcn20000',
         'ORVS': '_handle_orvs',
     }
@@ -946,29 +974,15 @@ class DatasetRegistry:
         """Handle special datasets that need custom logic."""
         handler = cls._handlers.get(name)
         if handler:
-            if callable(handler):
+            if handler is handle_datasetninja:
+                handler(name, url, dest_folder)
+            elif callable(handler):
                 handler(dest_folder)
             else:
-                # String method name for dataset_tools imports
                 getattr(cls, handler)(dest_folder)
             return True
         return False
-    
-    @staticmethod
-    def _handle_intraretinal(dest_folder):
-        import dataset_tools as dtools
-        dtools.download(dataset='Intraretinal Cystoid Fluid', dst_dir=dest_folder)
-    
-    @staticmethod
-    def _handle_nevus(dest_folder):
-        import dataset_tools as dtools
-        dtools.download(dataset='Accurate Nevus Shapes', dst_dir=dest_folder)
-    
-    @staticmethod
-    def _handle_teeth_seg(dest_folder):
-        import dataset_tools as dtools
-        dtools.download(dataset='Teeth Segmentation on Dental X-ray Images', dst_dir=dest_folder)
-    
+
     @staticmethod
     def _handle_bcn20000(dest_folder):
         os.system('isic image download --collections 249 datasets/Dermoscopy/BCN20000')

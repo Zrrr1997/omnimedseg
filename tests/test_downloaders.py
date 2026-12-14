@@ -168,3 +168,12 @@ def test_figshare_failed_download_raises(tmp_path, monkeypatch):
     monkeypatch.setattr(dd.requests, "get", lambda url, **kw: _Html())
     with pytest.raises(dd.DownloadError, match="1 Figshare download"):
         dd.FigshareHandler("X", "https://figshare.com/ndownloader/files/1", str(tmp_path)).process()
+
+
+def test_datasetninja_archive_link_is_read_from_the_page():
+    from omnimedseg.downloaders.download_datasets import datasetninja_tar_url
+    link = ('https://assets.supervisely.com/remote/eyJsaW5rIjogInMzOi8vc3VwZXJ2aXNlbHk=?'
+            'response-content-disposition=attachment%3B%20filename%3D%22nevus-DatasetNinja.tar%22')
+    page = f'<a href="{link}">Download</a> ... [link]({link})\\n\\nAs ...'
+    assert datasetninja_tar_url(page) == link
+    assert datasetninja_tar_url('<html>no archive here</html>') is None
