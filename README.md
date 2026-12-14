@@ -148,7 +148,6 @@ source setup_path.sh
 Optional extras:
 
 ```bash
-pip install -e ".[datasetninja]"   # needed only for INTRARETINAL_CYSTOID_FLUID (datasetninja.com)
 pip install -e ".[dev]"            # pytest, for running the test suite
 ```
 
