@@ -212,7 +212,8 @@ export OMNIMEDSEG_DATA_ROOT=/scratch/$USER/omnimedseg
 ### Memory and parallel workers
 
 Conversion runs several images or volumes in parallel, and each worker holds its data in memory.
-By default OmniMedSeg uses one worker per 4 GB of RAM, at most one per CPU core. If a large CT or
+By default OmniMedSeg uses one worker per 4 GB of memory that is free when the conversion starts,
+at most one per CPU core, so closing other programs can allow more workers. If a large CT or
 MRI dataset still runs out of memory (the conversion stops with `BrokenProcessPool` or the process
 is killed), use fewer workers; on a large machine you can use more:
 

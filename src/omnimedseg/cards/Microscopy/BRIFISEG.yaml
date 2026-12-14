@@ -4,7 +4,7 @@ download:
   method: auto
   urls:
   - https://zenodo.org/records/7195636/files/1channel.tar?download=1
-  - https://zenodo.org/records/7195636/files/3channel.tar?download=1
+  - https://zenodo.org/records/7195636/files/3channels.tar?download=1
 extract:
   filter_patterns: []
   new_folder: false

@@ -141,3 +141,30 @@ def test_tcia_few_missing_series_only_warn(tmp_path, monkeypatch, caplog):
     handler._download_series(uids)  # 2 of 40 = 5%: no error
     assert "2 of 40 TCIA series of X could not be downloaded" in caplog.text
     assert (tmp_path / "missing_series.txt").read_text().split() == ["1.2.7", "1.2.9"]
+
+
+def test_office_documents_are_not_extracted(tmp_path):
+    import zipfile
+    from omnimedseg.utils.postprocess_download import is_compressed_file
+    for name in ("data summary.xlsx", "images.zip"):
+        with zipfile.ZipFile(tmp_path / name, "w") as z:
+            z.writestr("x.txt", "x")
+    assert not is_compressed_file(str(tmp_path / "data summary.xlsx"))
+    assert is_compressed_file(str(tmp_path / "images.zip"))
+
+
+def test_figshare_direct_links_use_ndownloader_host():
+    assert dd.FigshareHandler._direct_url("https://figshare.com/ndownloader/files/43152757") == \
+        "https://ndownloader.figshare.com/files/43152757"
+    assert dd.FigshareHandler._direct_url("https://figshare.com/ndownloader/files/5011837?private_link=abc") == \
+        "https://ndownloader.figshare.com/files/5011837?private_link=abc"
+
+
+def test_figshare_failed_download_raises(tmp_path, monkeypatch):
+    class _Html:
+        status_code, headers = 202, {"content-type": "text/html"}
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    monkeypatch.setattr(dd.requests, "get", lambda url, **kw: _Html())
+    with pytest.raises(dd.DownloadError, match="1 Figshare download"):
+        dd.FigshareHandler("X", "https://figshare.com/ndownloader/files/1", str(tmp_path)).process()
