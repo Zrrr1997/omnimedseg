@@ -203,3 +203,8 @@ def test_generic_download_failure_raises(tmp_path, monkeypatch):
             str(tmp_path), "other", None, False)
     assert seen['verify_ssl'] is False
 
+
+
+def test_archived_urls_are_plain_downloads():
+    url = "https://web.archive.org/web/20220325234500id_/https://researchdata.kingston.ac.uk/96/1/CHASEDB1.zip"
+    assert dd.get_source(url) == "custom"

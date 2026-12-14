@@ -210,6 +210,10 @@ def get_source(url):
     if isinstance(url, list):
         url = url[0]
 
+    # Archived copies are plain file downloads, whatever site name appears in the archived URL.
+    if urlparse(url).hostname == 'web.archive.org':
+        return "custom"
+
     source_map = {
         "figshare": "figshare",
         'rdr': "figshare",

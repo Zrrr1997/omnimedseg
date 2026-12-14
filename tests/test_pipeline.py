@@ -197,3 +197,20 @@ def test_existing_conversion_skips_download(workdir, monkeypatch):
     monkeypatch.setattr(pipeline, "download_dataset", lambda *a, **k: called.append(a))
     pipeline.process_datasets(["HRF"], "Fundus", download=True)
     assert called == []
+
+
+def test_checksums_pass_and_mismatch_deletes_file(tmp_path):
+    import hashlib
+    from omnimedseg.core import pipeline
+    from omnimedseg.core.errors import DownloadError
+
+    (tmp_path / "a.zip").write_bytes(b"data")
+    good = hashlib.sha256(b"data").hexdigest()
+    pipeline._verify_checksums("X", str(tmp_path), {"a.zip": good.upper()})
+
+    with pytest.raises(DownloadError, match="missing.zip"):
+        pipeline._verify_checksums("X", str(tmp_path), {"missing.zip": good})
+
+    with pytest.raises(DownloadError, match="checksum mismatch"):
+        pipeline._verify_checksums("X", str(tmp_path), {"a.zip": "0" * 64})
+    assert not (tmp_path / "a.zip").exists()
