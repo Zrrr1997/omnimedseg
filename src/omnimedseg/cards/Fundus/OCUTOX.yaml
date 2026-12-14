@@ -3,7 +3,7 @@ modality: Fundus
 download:
   method: auto
   urls:
-  - https://zenodo.org/api/records/13883485/files-archive
+  - https://zenodo.org/records/13883485/files/Ocular_Toxoplasmosis_Data_V3.zip?download=1
 extract:
   filter_patterns: []
   new_folder: false

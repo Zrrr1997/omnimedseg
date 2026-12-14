@@ -1,6 +1,6 @@
 from omnimedseg.core.paths import data_root
 import os
-from urllib.parse import urlparse
+from urllib.parse import urlparse, unquote
 from tqdm import tqdm
 from omnimedseg.utils.postprocess_download import unzip_file, is_compressed_file, is_unzipped
 import requests
@@ -92,85 +92,7 @@ def download_gdown(url, dest_path, name=None):
         print(f"Error downloading from Google Drive: {e}")
 
 
-def handle_figshare(name, url, dest_folder):
-    """
-    Handle downloading from Figshare using the official API.
-    Uses the /articles/{id}/files endpoint to get file info,
-    then downloads using the file download endpoint.
-    """
-    os.makedirs(dest_folder, exist_ok=True)
-    
-    # Check if already downloaded
-    if already_downloaded(dest_folder):
-        print(f"{name} already downloaded ({dest_folder}), skipping")
-        return
-    
-    print(f"Downloading {name} from Figshare -> {dest_folder}")
-    
-    # Normalize URL to list
-    if isinstance(url, str):
-        urls = [url]
-    else:
-        urls = url
-    
-    # Figshare API base URL
-    BASE_URL = 'https://api.figshare.com/v2'
-    
-    for idx, single_url in enumerate(urls):
-        # Extract article ID from URL
-        article_id = single_url.strip().split('/')[-1]
-        # Step 1: Get file metadata from API
-        print(f"Fetching file info from Figshare API for article {article_id}...")
-        r = requests.get(f'{BASE_URL}/articles/{article_id}/files')
-        
-        if r.status_code != 200:
-            print(f'Failed to get file info: {r.content}')
-            continue
-        
-        file_metadata = r.json()
-        
-        # Step 2: Download each file
-        for file_info in file_metadata:
-            file_id = file_info['id']
-            file_name = file_info['name']
-            
-            # Determine destination path
-            if len(file_metadata) > 1:
-                dest_path = os.path.join(dest_folder, file_name)
-            else:
-                dest_path = os.path.join(dest_folder, f"{name}_{idx}.zip")
-            
-            # Skip if already downloaded
-            if os.path.exists(dest_path) and os.path.getsize(dest_path) > 0:
-                print(f"{file_name} already exists, skipping")
-                continue
-            
-            # Step 3: Download the file using the file download endpoint
-            print(f"Downloading {file_name}...")
-            response = requests.get(
-                f'{BASE_URL}/file/download/{file_id}',
-                stream=True
-            )
-            
-            if response.status_code != 200:
-                print(f"Failed to download {file_name}: {response.status_code}")
-                continue
-            
-            # Save with progress bar
-            total_size = int(response.headers.get('content-length', 0))
-            with tqdm(total=total_size, unit='B', unit_scale=True, desc=file_name) as pbar:
-                with open(dest_path, 'wb') as f:
-                    for chunk in response.iter_content(chunk_size=8192):
-                        if chunk:
-                            f.write(chunk)
-                            pbar.update(len(chunk))
-            
-            print(f"Downloaded {file_name}")
-    
-    print(f"All Figshare files for {name} downloaded.")
-
-
-def download_github_subdir(repo_url, subdir_path, dest_dir):
+def download_github_subdir(repo_url, subdir_path, dest_dir, branch='main'):
     """
     Downloads a specific subdirectory from a GitHub repository.
 
@@ -184,7 +106,7 @@ def download_github_subdir(repo_url, subdir_path, dest_dir):
     user, repo = parts[-2], parts[-1]
 
     # Construct the URL to download the repository as a ZIP file
-    zip_url = f'https://github.com/{user}/{repo}/archive/refs/heads/main.zip'
+    zip_url = f'https://github.com/{user}/{repo}/archive/refs/heads/{branch}.zip'
 
     # Download the ZIP file
     print(f"Downloading repository ZIP from {zip_url}...")
@@ -195,7 +117,7 @@ def download_github_subdir(repo_url, subdir_path, dest_dir):
     # Extract the specific subdirectory
     with zipfile.ZipFile(io.BytesIO(response.content)) as zip_ref:
         # Construct the path prefix inside the ZIP file
-        zip_subdir_prefix = f"{repo}-main/{subdir_path}/"
+        zip_subdir_prefix = f"{repo}-{branch}/{subdir_path}/"
 
         # List of files to extract
         members = [m for m in zip_ref.namelist() if m.startswith(zip_subdir_prefix)]
@@ -222,26 +144,6 @@ def download_github_subdir(repo_url, subdir_path, dest_dir):
     shutil.make_archive(final_dest, 'zip', final_dest)
     print(f"Zipped '{final_dest}' to '{zip_filename}'.")
     shutil.move(final_dest, os.path.join(os.path.dirname(final_dest), 'extracted'))
-
-
-def download_github_repo(repo_url, dest_dir):
-    """
-    Downloads an entire GitHub repository.
-    """
-    parts = repo_url.rstrip('/').split('/')
-    user, repo = parts[-2], parts[-1]
-    
-    zip_url = f'https://github.com/{user}/{repo}/archive/refs/heads/main.zip'
-    
-    print(f"Downloading repository ZIP from {zip_url}...")
-    response = requests.get(zip_url)
-    if response.status_code != 200:
-        raise Exception(f"Failed to download ZIP file: {response.status_code}")
-    
-    with zipfile.ZipFile(io.BytesIO(response.content)) as zip_ref:
-        zip_ref.extractall(dest_dir)
-    
-    print(f"Repository '{repo}' downloaded to '{dest_dir}'.")
 
 
 def extract_all_zips(dest_folder, name, filter_pattern=None, new_folder=False):
@@ -314,59 +216,6 @@ def get_source(url):
     return "custom"
 
 
-def handle_dataverse(name, url, dest_folder):
-    """
-    Handle downloading datasets from Dataverse.
-    Supports multi-file datasets with multithreading.
-    """
-    os.makedirs(dest_folder, exist_ok=True)
-
-    if already_downloaded(dest_folder):
-        print(f"{name} already downloaded ({dest_folder}), skipping")
-        return
-
-    print(f"Downloading {name} from Dataverse -> {dest_folder}")
-
-    # In Dataverse, appending "?format=original" often gives direct file access
-    if isinstance(url, str):
-        urls = [url]
-    else:
-        urls = url
-
-    def download_dataverse_file(file_url):
-        try:
-            filename = os.path.basename(urlparse(file_url).path)
-            if not filename:
-                filename = f"{name}.zip"
-
-            dest_path = os.path.join(dest_folder, filename)
-            if os.path.exists(dest_path):
-                tqdm.write(f"Skipping {filename}, already exists.")
-                return
-
-            with requests.get(file_url, stream=True, timeout=120) as r:
-                r.raise_for_status()
-                total_size = int(r.headers.get("content-length", 0))
-                pbar = tqdm(total=total_size, unit="B", unit_scale=True, desc=filename)
-
-                with open(dest_path, "wb") as f:
-                    for chunk in r.iter_content(chunk_size=8192):
-                        if chunk:
-                            f.write(chunk)
-                            pbar.update(len(chunk))
-                pbar.close()
-            tqdm.write(f"Downloaded {filename}")
-        except Exception as e:
-            tqdm.write(f"Error downloading {file_url}: {e}")
-
-    num_workers = min(multiprocessing.cpu_count(), 8)
-
-    with ThreadPoolExecutor(max_workers=num_workers) as executor:
-        list(tqdm(executor.map(download_dataverse_file, urls), total=len(urls), desc="Files"))
-
-    print(f"All Dataverse files for {name} downloaded.")
-
-
 def already_downloaded(dest_folder):
     condition_1 = os.path.exists(dest_folder)
     condition_2 = True
@@ -374,29 +223,6 @@ def already_downloaded(dest_folder):
         condition_2 = len(os.listdir(dest_folder)) > 0
 
     return (condition_1 and condition_2) 
-
-
-def handle_gdown(name, url, dest_folder):
-    if already_downloaded(dest_folder):
-        print(f"{name} already downloaded ({dest_folder}), skipping")
-    else:
-        if isinstance(url, str):
-            download_gdown(url, dest_folder, name)
-        elif isinstance(url, list):
-            for url_ in url:
-                download_gdown(url_, dest_folder, name)
-
-
-def handle_orvs(name, dest_folder, url):
-    if already_downloaded(dest_folder):
-        print(f"{name} already downloaded ({dest_folder}), skipping")
-    else:
-        if name == 'ORVS':
-            download_github_subdir(
-                repo_url='https://github.com/AbdullahSarhan/ICPRVessels',
-                subdir_path='Vessels-Datasets/ORVS',
-                dest_dir=dest_folder
-            )
 
 
 def handle_tcia(name, url, dest_folder):
@@ -469,79 +295,6 @@ def handle_tcia(name, url, dest_folder):
     print("All downloads complete.")
 
 
-def handle_zenodo(name, url, dest_folder):
-    """
-    Handle downloading from Zenodo using wget.
-    """
-    import subprocess
-    import os
-    
-    os.makedirs(dest_folder, exist_ok=True)
-    
-    if already_downloaded(dest_folder):
-        print(f"{name} already downloaded ({dest_folder}), skipping")
-        return
-    
-    print(f"Downloading {name} from Zenodo -> {dest_folder}")
-    
-    if isinstance(url, str):
-        urls = [url]
-    else:
-        urls = url
-    
-    for idx, single_url in enumerate(urls):
-        if len(urls) > 1:
-            output = os.path.join(dest_folder, f"{name}_{idx}.zip")
-        else:
-            output = os.path.join(dest_folder, f"{name}.zip")
-        
-        if os.path.exists(output) and os.path.getsize(output) > 0:
-            print(f"{os.path.basename(output)} already exists, skipping")
-            continue
-        
-        print(f"Downloading {os.path.basename(output)}...")
-        
-        # Simple wget command - same as terminal
-        subprocess.run(["wget", "-O", output, single_url])
-        
-        if os.path.exists(output) and os.path.getsize(output) > 0:
-            print(f"Downloaded {os.path.basename(output)}")
-        else:
-            print(f"Failed to download {os.path.basename(output)}")
-    
-    print(f"All Zenodo files for {name} downloaded.")
-    
-
-def handle_researchgate(name, url, dest_folder):
-    output = os.path.join(dest_folder, f"{name}.zip")
-
-    header_user_agent = "--header=User-Agent: Mozilla/5.0"
-    header_referer = "--header=Referer: https://www.researchgate.net/"
-
-    if isinstance(url, str):
-
-        subprocess.run([
-            f"wget",
-            header_user_agent,
-            header_referer,
-            url,
-            "-O", output
-        ])
-    elif isinstance(url, list):
-        for ind, sub_url in enumerate(url):
-            output = os.path.join(dest_folder, f"{name}_{ind}.zip")
-
-            subprocess.run([
-                f"wget",
-                header_user_agent,
-                header_referer,
-                sub_url,
-                "-O", output
-            ])
-    else:
-        print(f"Error downloading from ResearchGate. Unknown type of url {type(url)}")
-
-
 def handle_kits19(dest_folder):
     download_file('https://github.com/neheller/kits19/archive/refs/heads/master.zip', os.path.join(dest_folder, 'master.zip'), 'KITS19')
     extract_all_zips(dest_folder, 'KITS19')
@@ -582,109 +335,8 @@ def get_chrome_version():
     return 137
 
 
-def handle_kingston(name, url, dest_folder):    
-    os.makedirs(dest_folder, exist_ok=True)
-
-    print(f"Downloading {name} via Kingston -> {dest_folder}")
-
-    chrome_version = get_chrome_version()
-    print(f"Using Chrome version: {chrome_version}")
-
-    # -------------------------
-    # Find Chrome binary
-    # -------------------------
-    chrome_paths = [
-        "/usr/bin/google-chrome",
-        "/usr/bin/google-chrome-stable",
-        "/usr/bin/chromium-browser",
-        "/usr/bin/chromium",
-        "/snap/bin/chromium",
-        "/snap/bin/google-chrome",
-        "/opt/google/chrome/chrome",
-        "/usr/local/bin/chrome",
-        "/usr/local/bin/google-chrome",
-    ]
-    
-    chrome_binary = None
-    for path in chrome_paths:
-        if os.path.exists(path):
-            chrome_binary = path
-            print(f"Found Chrome at: {chrome_binary}")
-            break
-    
-    if not chrome_binary:
-        print("warning: chrome not found. Trying without specifying binary path...")
-        print("   This may fail if Chrome is not installed.")
-
-    # -------------------------
-    # Chrome setup
-    # -------------------------
-    options = uc.ChromeOptions()
-    options.add_argument("--no-sandbox")
-    options.add_argument("--disable-dev-shm-usage")
-    options.add_argument("--disable-gpu")
-    options.add_argument("--headless=new")  # Run headless (no GUI)
-    
-    # Set binary location if found
-    if chrome_binary:
-        options.binary_location = chrome_binary
-
-    prefs = {
-        "download.prompt_for_download": False,
-        "download.directory_upgrade": True,
-        "safebrowsing.enabled": True,
-        "plugins.always_open_pdf_externally": True,
-        "profile.default_content_setting_values.automatic_downloads": 1,
-    }
-    options.add_experimental_option("prefs", prefs)
-
-    # -------------------------
-    # Try to create driver with fallback
-    # -------------------------
-    try:
-        print("Starting Chrome driver...")
-        driver = uc.Chrome(
-            options=options,
-            version_main=chrome_version,
-            use_subprocess=True
-        )
-    except Exception as e:
-        print(f"Failed to create Chrome driver: {e}")
-        print("Falling back to manual download...")
-        print(f"   Please manually download: {url}")
-        print(f"   And place files in: {dest_folder}")
-        return
-
-    try:
-        # Force download directory
-        driver.execute_cdp_cmd(
-            "Page.setDownloadBehavior",
-            {
-                "behavior": "allow",
-                "downloadPath": os.path.abspath(dest_folder)
-            }
-        )
-
-        # Open page
-        print("Opening page...")
-        driver.get(url)
-        time.sleep(10)  # Wait for download to start
-
-        print(f"{name} download initiated -> {dest_folder}")
-        print("   Check the folder for the downloaded file.")
-
-    except Exception as e:
-        print(f"Kingston download failed: {e}")
-        print("Try manually downloading the file.")
-
-    finally:
-        try:
-            driver.quit()
-        except:
-            pass
-
-
 def handle_resect(dest_folder, user_agent=None, verify_ssl=True):
+    os.makedirs(os.path.join(dest_folder, 'extracted'), exist_ok=True)
     download_file('https://files.de-1.osf.io/v1/resources/jv8bk/providers/osfstorage/?zip=', os.path.join(dest_folder, 'RESECT_OSF.zip'), 'RESECT')
     base_url = 'https://ns9999k.webs.sigma2.no/10.11582_2017.00004/RESECT/NIFTI'
     for i in range(1, 28):
@@ -692,6 +344,32 @@ def handle_resect(dest_folder, user_agent=None, verify_ssl=True):
             continue
         download_file(f'{base_url}/Case{i}/MRI/Case{i}-FLAIR.nii.gz', os.path.join(dest_folder, 'extracted', f'Case{i}-FLAIR.nii.gz'), 'RESECT')
         download_file(f'{base_url}/Case{i}/MRI/Case{i}-T1.nii.gz', os.path.join(dest_folder, 'extracted', f'Case{i}-T1.nii.gz'), 'RESECT')
+
+
+def url_filename(url):
+    """The file name at the end of a URL's path (query string removed, %-escapes decoded)."""
+    return unquote(os.path.basename(urlparse(url).path.rstrip('/')))
+
+
+def unique_filenames(names):
+    """Make file names unique by appending _1, _2, ... to repeats (keeps the extension)."""
+    seen, out = {}, []
+    for n in names:
+        if n in seen:
+            seen[n] += 1
+            stem, dot, ext = n.partition('.')
+            n = f"{stem}_{seen[n]}{dot}{ext}"
+        else:
+            seen[n] = 0
+        out.append(n)
+    return out
+
+
+def filename_from_response(response, fallback):
+    """File name from a Content-Disposition header, else ``fallback``."""
+    cd = response.headers.get('content-disposition', '')
+    m = re.search(r"filename\*=(?:UTF-8'')?([^;]+)", cd, re.I) or re.search(r'filename="?([^";]+)"?', cd, re.I)
+    return unquote(m.group(1).strip()) if m else fallback
 
 
 def get_filename_from_url(url, name, source):
@@ -742,145 +420,142 @@ class SourceHandler:
         return already_downloaded(self.dest_folder)
 
 
-class MultiPartMixin:
-    """Mixin for handling multi-part downloads."""
-    
-    def _get_output_path(self, index=None):
-        """Get the output path for a file."""
-        if index is not None and len(self.url) > 1:
-            return os.path.join(self.dest_folder, f"{self.name}_{index}.zip")
-        return os.path.join(self.dest_folder, f"{self.name}.zip")
-
-
 # ============================================================================
 # SOURCE HANDLERS
 # ============================================================================
 
 class FigshareHandler(SourceHandler):
-    """Handler for Figshare datasets."""
-    
+    """Handler for Figshare (and Figshare-based repositories such as rdr.ucl.ac.uk).
+
+    Accepted URL forms:
+      .../articles/[<type>/<slug>/]<article_id>[/<version> | /versions/<version>]   -> all files of the article
+      .../ndownloader/files/<file_id>[?private_link=...]                              -> that single file
+    Files keep the names Figshare gives them.
+    """
+
+    _FILE_RE = re.compile(r'/files/(\d+)')
+    _ARTICLE_RE = re.compile(r'/(\d{5,})(?:/(?:versions/)?(\d{1,4}))?/?$')
+
     def can_handle(self, source):
         return source == "figshare"
-    
+
     def process(self):
         os.makedirs(self.dest_folder, exist_ok=True)
-        
-        if self._is_already_downloaded():
-            print(f"{self.name} already downloaded ({self.dest_folder}), skipping")
-            return
-        
+
+        # No folder-level "already downloaded" check: files that exist are skipped one by one, so an
+        # interrupted download resumes, and URLs forwarded from another handler are not skipped.
         print(f"Downloading {self.name} from Figshare -> {self.dest_folder}")
-        
         urls = self.url if isinstance(self.url, list) else [self.url]
-        
-        for idx, single_url in enumerate(urls):
-            article_id = single_url.strip().split('/')[-1]
-            self._download_figshare_article(article_id, idx, len(urls))
-        
+        figshare_urls = [u for u in urls if "figshare" in u or "rdr" in u]
+
+        for single_url in figshare_urls:
+            path = urlparse(single_url.strip()).path
+            file_match = self._FILE_RE.search(path) if '/ndownloader/files/' in single_url else None
+            if file_match:
+                self._download_direct(single_url.strip(), fallback_name=file_match.group(1))
+                continue
+            article = self._ARTICLE_RE.search(path)
+            if not article:
+                print(f"Cannot find a Figshare article id in {single_url}")
+                continue
+            self._download_figshare_article(article.group(1), article.group(2))
+
         # Handle any non-Figshare URLs
-        non_figshare_urls = [el for el in urls if "figshare" not in el and "rdr" not in el]
+        non_figshare_urls = [el for el in urls if el not in figshare_urls]
         if non_figshare_urls:
             download_dataset(self.name, non_figshare_urls, **self.kwargs)
-        
+
         print(f"All Figshare files for {self.name} downloaded.")
-    
-    def _download_figshare_article(self, article_id, idx, total):
-        """Download a single Figshare article."""
-        print(f"Fetching file info from Figshare API for article {article_id}...")
-        r = requests.get(f'{FIGSHARE_API_URL}/articles/{article_id}/files')
-        
+
+    def _download_figshare_article(self, article_id, version=None):
+        """Download every file of a Figshare article (a specific version if given, else the latest)."""
+        api_url = f'{FIGSHARE_API_URL}/articles/{article_id}' + (f'/versions/{version}' if version else '')
+        print(f"Fetching file list from {api_url} ...")
+        r = requests.get(api_url, timeout=60)
         if r.status_code != 200:
-            print(f'Failed to get file info: {r.content}')
+            print(f'Failed to get file info for article {article_id}: HTTP {r.status_code} {r.text[:200]}')
             return
-        
-        file_metadata = r.json()
-        
-        for file_info in file_metadata:
-            file_id = file_info['id']
-            file_name = file_info['name']
-            
-            dest_path = self._get_file_path(file_name, len(file_metadata) > 1, idx)
-            
+
+        for file_info in r.json().get('files', []):
+            dest_path = os.path.join(self.dest_folder, file_info['name'])
             if os.path.exists(dest_path) and os.path.getsize(dest_path) > 0:
-                print(f"{file_name} already exists, skipping")
+                print(f"{file_info['name']} already exists, skipping")
                 continue
-            
-            self._download_file(file_id, file_name, dest_path)
-    
-    def _get_file_path(self, file_name, multiple_files, idx):
-        """Determine the destination path for a file."""
-        if multiple_files:
-            return os.path.join(self.dest_folder, file_name)
-        return os.path.join(self.dest_folder, f"{self.name}_{idx}.zip")
-    
-    def _download_file(self, file_id, file_name, dest_path):
-        """Download a file from Figshare."""
-        print(f"Downloading {file_name}...")
-        response = requests.get(
-            f'{FIGSHARE_API_URL}/file/download/{file_id}',
-            stream=True
-        )
-        
-        if response.status_code != 200:
-            print(f"Failed to download {file_name}: {response.status_code}")
-            return
-        
+            url = file_info.get('download_url') or f"{FIGSHARE_API_URL}/file/download/{file_info['id']}"
+            self._stream_to(url, dest_path, file_info['name'])
+
+    def _download_direct(self, url, fallback_name):
+        """Download a single ndownloader file URL, named from Content-Disposition."""
+        with requests.get(url, stream=True, timeout=60, headers={'User-Agent': 'Mozilla/5.0'}) as r:
+            if r.status_code != 200 or 'text/html' in r.headers.get('content-type', ''):
+                print(f"Failed to download {url}: HTTP {r.status_code} ({r.headers.get('content-type', '')})")
+                return
+            file_name = filename_from_response(r, fallback_name)
+            self._write_stream(r, os.path.join(self.dest_folder, file_name), file_name)
+
+    def _stream_to(self, url, dest_path, label):
+        with requests.get(url, stream=True, timeout=60) as r:
+            if r.status_code != 200:
+                print(f"Failed to download {label}: HTTP {r.status_code}")
+                return
+            self._write_stream(r, dest_path, label)
+
+    @staticmethod
+    def _write_stream(response, dest_path, label):
+        print(f"Downloading {label}...")
         total_size = int(response.headers.get('content-length', 0))
-        with tqdm(total=total_size, unit='B', unit_scale=True, desc=file_name) as pbar:
-            with open(dest_path, 'wb') as f:
-                for chunk in response.iter_content(chunk_size=8192):
+        try:
+            with tqdm(total=total_size, unit='B', unit_scale=True, desc=label) as pbar, open(dest_path, 'wb') as f:
+                for chunk in response.iter_content(chunk_size=1 << 20):
                     if chunk:
                         f.write(chunk)
                         pbar.update(len(chunk))
-        
-        print(f"Downloaded {file_name}")
+        except BaseException:
+            # A truncated file would be skipped as "already exists" on the next run.
+            if os.path.exists(dest_path):
+                os.remove(dest_path)
+            raise
+        print(f"Downloaded {label}")
 
 
 class ZenodoHandler(SourceHandler):
-    """Handler for Zenodo datasets."""
-    
+    """Handler for Zenodo datasets. Files keep their original names (e.g. ``subset0.zip``)."""
+
     def can_handle(self, source):
         return source == "zenodo"
-    
+
     def process(self):
         os.makedirs(self.dest_folder, exist_ok=True)
-        
-        if self._is_already_downloaded():
-            print(f"{self.name} already downloaded ({self.dest_folder}), skipping")
-            return
-        
+
+        # No folder-level "already downloaded" check: files that exist are skipped one by one, so an
+        # interrupted download resumes, and URLs forwarded from another handler are not skipped.
         print(f"Downloading {self.name} from Zenodo -> {self.dest_folder}")
-        
+
         urls = self.url if isinstance(self.url, list) else [self.url]
-        
-        for idx, single_url in enumerate(urls):
-            output = self._get_output_path(idx, len(urls))
-            
+        zenodo_urls = [u for u in urls if "zenodo" in u]
+        names = unique_filenames([url_filename(u) or f"{self.name}.zip" for u in zenodo_urls])
+
+        for single_url, file_name in zip(zenodo_urls, names):
+            output = os.path.join(self.dest_folder, file_name)
             if os.path.exists(output) and os.path.getsize(output) > 0:
-                print(f"{os.path.basename(output)} already exists, skipping")
+                print(f"{file_name} already exists, skipping")
                 continue
-            
-            print(f"Downloading {os.path.basename(output)}...")
-            subprocess.run(["wget", "-O", output, single_url])
-            
-            if os.path.exists(output) and os.path.getsize(output) > 0:
-                print(f"Downloaded {os.path.basename(output)}")
+
+            print(f"Downloading {file_name}...")
+            result = subprocess.run(["wget", "--progress=dot:giga", "-O", output, single_url])
+            if result.returncode == 0 and os.path.exists(output) and os.path.getsize(output) > 0:
+                print(f"Downloaded {file_name}")
             else:
-                print(f"Failed to download {os.path.basename(output)}")
-        
+                print(f"Failed to download {file_name} (wget exit code {result.returncode})")
+                if os.path.exists(output):
+                    os.remove(output)
+
         # Handle any non-Zenodo URLs
-        if isinstance(self.url, list):
-            non_zenodo_urls = [el for el in self.url if "zenodo" not in el]
-            if non_zenodo_urls:
-                download_dataset(self.name, non_zenodo_urls, **self.kwargs)
-        
+        non_zenodo_urls = [el for el in urls if "zenodo" not in el]
+        if non_zenodo_urls:
+            download_dataset(self.name, non_zenodo_urls, **self.kwargs)
+
         print(f"All Zenodo files for {self.name} downloaded.")
-    
-    def _get_output_path(self, idx, total):
-        """Get the output path for a file."""
-        if total > 1:
-            return os.path.join(self.dest_folder, f"{self.name}_{idx}.zip")
-        return os.path.join(self.dest_folder, f"{self.name}.zip")
 
 
 class DataverseHandler(SourceHandler):
@@ -1045,8 +720,13 @@ class GDriveHandler(SourceHandler):
             return
         
         urls = self.url if isinstance(self.url, list) else [self.url]
-        for url_ in urls:
+        drive_urls = [u for u in urls if "drive.google" in u]
+        for url_ in drive_urls:
             download_gdown(url_, self.dest_folder, self.name)
+
+        other = [u for u in urls if u not in drive_urls]
+        if other:
+            download_dataset(self.name, other, **self.kwargs)
 
 
 class KingstonHandler(SourceHandler):
@@ -1169,34 +849,56 @@ class ResearchGateHandler(SourceHandler):
 
 
 class GithubHandler(SourceHandler):
-    """Handler for GitHub datasets."""
-    
+    """Handler for GitHub sources.
+
+    Accepted URL forms:
+      https://github.com/<user>/<repo>/archive/refs/heads/<branch>.zip  -> saved as <repo>-<branch>.zip
+      https://github.com/<user>/<repo>/tree/<branch>/<path>            -> that sub-folder only
+      https://github.com/<user>/<repo>                                 -> the default branch (main, else master)
+    Archives are extracted by the pipeline, which yields ``extracted/<repo>-<branch>/``.
+    """
+
     def can_handle(self, source):
         return source == "github"
-    
+
     def process(self):
-        # Extract subdirectory path from URL if needed
-        if isinstance(self.url, str):
-            repo_url = self.url
-            subdir_path = None
-            
-            if '/tree/' in self.url:
-                parts = self.url.split('/tree/')
-                repo_url = parts[0]
-                subdir_path = parts[1].split('/')[-1]  # Get last part as subdir
-            else:
-                # For full repo download, handle separately
-                pass
-            
-            if subdir_path:
-                download_github_subdir(repo_url, subdir_path, self.dest_folder)
-            else:
-                # Download entire repo
-                download_github_repo(repo_url, self.dest_folder)
-        elif isinstance(self.url, list):
-            for url_ in self.url:
-                # Handle each URL
-                pass
+        os.makedirs(self.dest_folder, exist_ok=True)
+        urls = self.url if isinstance(self.url, list) else [self.url]
+        github_urls = [u for u in urls if "github" in u]
+        for url_ in github_urls:
+            self._download_one(url_.strip())
+
+        other = [u for u in urls if u not in github_urls]
+        if other:
+            download_dataset(self.name, other, **self.kwargs)
+
+    def _download_one(self, url):
+        parts = urlparse(url).path.strip('/').split('/')
+        if len(parts) < 2:
+            print(f"Not a GitHub repository URL: {url}")
+            return
+        user, repo = parts[0], parts[1]
+
+        if '/archive/' in url:
+            branch = url_filename(url)
+            for ext in ('.zip', '.tar.gz'):
+                if branch.endswith(ext):
+                    branch = branch[:-len(ext)]
+            dest_path = os.path.join(self.dest_folder, f"{repo}-{branch}.zip")
+            if os.path.exists(dest_path) and os.path.getsize(dest_path) > 0:
+                print(f"{os.path.basename(dest_path)} already exists, skipping")
+                return
+            download_file(url, dest_path, self.name)
+        elif '/tree/' in url:
+            tree = url.split('/tree/', 1)[1].strip('/').split('/')
+            download_github_subdir(f"https://github.com/{user}/{repo}", '/'.join(tree[1:]), self.dest_folder,
+                                   branch=tree[0])
+        else:
+            for branch in ('main', 'master'):
+                dest_path = os.path.join(self.dest_folder, f"{repo}-{branch}.zip")
+                if download_file(f"https://github.com/{user}/{repo}/archive/refs/heads/{branch}.zip", dest_path,
+                                 self.name):
+                    return
 
 
 class MendeleyHandler(SourceHandler):

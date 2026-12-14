@@ -3,7 +3,8 @@ modality: Ultrasound
 download:
   method: auto
   urls:
-  - https://zenodo.org/api/records/1327317/files-archive
+  - https://zenodo.org/records/1327317/files/training_set.zip?download=1
+  - https://zenodo.org/records/1327317/files/test_set.zip?download=1
 extract:
   filter_patterns: []
   new_folder: false

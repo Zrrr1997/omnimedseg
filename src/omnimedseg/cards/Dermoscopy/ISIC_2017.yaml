@@ -3,12 +3,12 @@ modality: Dermoscopy
 download:
   method: auto
   urls:
-  - https://isic-challenge-data.s3.amazonaws.com/2017/ISIC-2017_Training_Data.zip
-  - https://isic-challenge-data.s3.amazonaws.com/2017/ISIC-2017_Training_Part1_GroundTruth.zip
-  - https://isic-challenge-data.s3.amazonaws.com/2017/ISIC-2017_Validation_Data.zip
-  - https://isic-challenge-data.s3.amazonaws.com/2017/ISIC-2017_Validation_Part1_GroundTruth.zip
-  - https://isic-challenge-data.s3.amazonaws.com/2017/ISIC-2017_Test_v2_Data.zip
-  - https://isic-challenge-data.s3.amazonaws.com/2017/ISIC-2017_Test_v2_Part1_GroundTruth.zip
+  - https://isic-archive.s3.amazonaws.com/challenges/2017/ISIC-2017_Training_Data.zip
+  - https://isic-archive.s3.amazonaws.com/challenges/2017/ISIC-2017_Training_Part1_GroundTruth.zip
+  - https://isic-archive.s3.amazonaws.com/challenges/2017/ISIC-2017_Validation_Data.zip
+  - https://isic-archive.s3.amazonaws.com/challenges/2017/ISIC-2017_Validation_Part1_GroundTruth.zip
+  - https://isic-archive.s3.amazonaws.com/challenges/2017/ISIC-2017_Test_v2_Data.zip
+  - https://isic-archive.s3.amazonaws.com/challenges/2017/ISIC-2017_Test_v2_Part1_GroundTruth.zip
 extract:
   filter_patterns: []
   new_folder: false

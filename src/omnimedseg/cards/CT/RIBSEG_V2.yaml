@@ -4,10 +4,13 @@ download:
   method: auto
   urls:
   - https://drive.google.com/file/d/1ZZGGrhd0y1fLyOZGo_Y-wlVUP4lkHVgm/view
-  - https://zenodo.org/api/records/3893508/files-archive
-  - https://zenodo.org/api/records/3893498/files-archive
-  - https://zenodo.org/api/records/3893496/files-archive
-  - https://zenodo.org/api/records/3993380/files-archive
+  - https://zenodo.org/records/3893508/files/ribfrac-train-images-1.zip?download=1
+  - https://zenodo.org/records/3893508/files/ribfrac-train-labels-1.zip?download=1
+  - https://zenodo.org/records/3893498/files/ribfrac-train-images-2.zip?download=1
+  - https://zenodo.org/records/3893498/files/ribfrac-train-labels-2.zip?download=1
+  - https://zenodo.org/records/3893496/files/ribfrac-val-images.zip?download=1
+  - https://zenodo.org/records/3893496/files/ribfrac-val-labels.zip?download=1
+  - https://zenodo.org/records/3993380/files/ribfrac-test-images.zip?download=1
 extract:
   filter_patterns: []
   new_folder: false
