@@ -8,6 +8,7 @@ from omnimedseg.core.paths import data_root
 import hashlib
 import os
 import shutil
+import socket
 import logging
 from typing import Dict, List
 
@@ -25,6 +26,58 @@ logger = logging.getLogger(__name__)
 # Sub-folders of a dataset directory that are pipeline output, not downloaded raw data.
 _OUTPUT_DIRS = {"converted", "converted.failed"}
 
+# File that exists next to ``converted`` while a conversion runs. If the process is killed it stays
+# behind and marks the output as unfinished. (Not "converted.partial": extraction takes any file with
+# ".part" in its name for an archive.)
+INCOMPLETE_MARKER = "converted.incomplete"
+
+
+def _process_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _write_marker(dataset_dir: str) -> str:
+    path = os.path.join(dataset_dir, INCOMPLETE_MARKER)
+    with open(path, 'w') as f:
+        json.dump({"host": socket.gethostname(), "pid": os.getpid()}, f)
+    return path
+
+
+def _discard_interrupted(dataset: str, dataset_dir: str) -> None:
+    """Move the output of a killed conversion to ``converted.failed`` so that it is converted again.
+
+    Raises ConversionError if the conversion is still running in another process on this machine.
+    Processes on other machines cannot be checked; their marker counts as interrupted.
+    """
+    marker = os.path.join(dataset_dir, INCOMPLETE_MARKER)
+    if not os.path.exists(marker):
+        return
+    try:
+        with open(marker) as f:
+            owner = json.load(f)
+        host, pid = owner["host"], int(owner["pid"])
+    except (OSError, ValueError, KeyError, TypeError):
+        host, pid = None, None  # killed while writing the marker
+    if host == socket.gethostname() and pid != os.getpid() and _process_alive(pid):
+        raise ConversionError(
+            f"{dataset} is being converted by another process (PID {pid}). Wait for it to finish; "
+            f"if that process is not omnimedseg, delete {marker}"
+        )
+    converted_path = os.path.join(dataset_dir, 'converted')
+    if os.path.exists(converted_path):
+        failed_path = os.path.join(dataset_dir, 'converted.failed')
+        shutil.rmtree(failed_path, ignore_errors=True)
+        os.rename(converted_path, failed_path)
+        logger.warning(f"the last conversion of {dataset} was interrupted; "
+                       f"its output was moved to {failed_path} and it will be converted again")
+    os.remove(marker)
+
 
 def _has_raw_files(dataset_dir: str) -> bool:
     """True if ``dataset_dir`` holds at least one non-empty downloaded file (outside pipeline output).
@@ -37,6 +90,7 @@ def _has_raw_files(dataset_dir: str) -> bool:
     for root, dirs, files in os.walk(dataset_dir):
         if root == dataset_dir:
             dirs[:] = [d for d in dirs if d not in _OUTPUT_DIRS]
+            files = [f for f in files if f != INCOMPLETE_MARKER]
         for f in files:
             if os.path.getsize(os.path.join(root, f)) > 0:
                 return True
@@ -70,6 +124,7 @@ def _verify_checksums(dataset: str, dataset_dir: str, expected: Dict[str, str]) 
 def _download(dataset: str, modality: str, filter_pattern, new_folder: bool) -> None:
     dataset_dir = os.path.join(data_root(), modality, dataset)
     card = get_card(dataset)
+    _discard_interrupted(dataset, dataset_dir)
 
     if card.download.method == "manual":
         if _has_raw_files(dataset_dir):
@@ -136,6 +191,7 @@ def _convert(dataset: str, modality: str, filter_pattern, new_folder: bool,
     converted_path = os.path.join(dataset_dir, 'converted')
     failed_path = os.path.join(dataset_dir, 'converted.failed')
 
+    _discard_interrupted(dataset, dataset_dir)
     if os.path.exists(converted_path) and not force_convert:
         logger.info(f"{dataset} is already converted (use --force to convert again)")
         return
@@ -147,6 +203,8 @@ def _convert(dataset: str, modality: str, filter_pattern, new_folder: bool,
         logger.info(f"Extracting {dataset}")
         extract_all_zips(dataset_dir, dataset, filter_pattern=filter_pattern, new_folder=new_folder)
 
+    os.makedirs(dataset_dir, exist_ok=True)
+    marker = _write_marker(dataset_dir)
     try:
         convert_dataset(modality, dataset)
         normalize_2d_labels(dataset, converted_path)
@@ -157,8 +215,10 @@ def _convert(dataset: str, modality: str, filter_pattern, new_folder: bool,
             shutil.rmtree(failed_path, ignore_errors=True)
             os.rename(converted_path, failed_path)
             logger.error(f"conversion of {dataset} failed; partial output moved to {failed_path}")
+        os.remove(marker)
         raise
 
+    os.remove(marker)
     shutil.rmtree(failed_path, ignore_errors=True)
     if not keep_raw_data:
         remove_raw_data(dataset, modality)
