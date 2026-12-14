@@ -34,7 +34,7 @@ MODALITY_PACKAGES = {
 
 # 3D datasets whose image/label pairs are re-aligned after conversion (CT, MRI), minus exceptions.
 _ALIGN_MODALITIES = {"CT", "MRI"}
-_SKIP_ALIGN = {"ADRENAL_ACC_KIT67", "CC_TUMOR_HETEROGENEITY"}
+_SKIP_ALIGN = {"ADRENAL_ACC_KIT67", "CC_TUMOR_HETEROGENEITY", "AMOS_CT", "AMOS_MRI"}
 
 
 @lru_cache(maxsize=None)
