@@ -23,6 +23,10 @@ def _make_raw(workdir, modality="Fundus", name="HRF"):
     return extracted
 
 
+# a real 1x1 0/255 PNG: the pipeline decodes 2D label masks after conversion
+_PNG = __import__("cv2").imencode(".png", __import__("numpy").full((1, 1), 255, "uint8"))[1].tobytes()
+
+
 def _write_output(converted, n_images=1, n_labels=1, n_map=None):
     """A minimal converted dataset: images/, labels/<class>/ and filename_map.json."""
     (converted / "images").mkdir(parents=True, exist_ok=True)
@@ -30,7 +34,7 @@ def _write_output(converted, n_images=1, n_labels=1, n_map=None):
     for i in range(n_images):
         (converted / "images" / f"{i:06d}.png").write_bytes(b"img")
     for i in range(n_labels):
-        (converted / "labels" / "vessel" / f"{i:06d}.png").write_bytes(b"lbl")
+        (converted / "labels" / "vessel" / f"{i:06d}.png").write_bytes(_PNG)
     n_map = n_images if n_map is None else n_map
     (converted / "filename_map.json").write_text(json.dumps({f"{i:06d}.png": {} for i in range(n_map)}))
 

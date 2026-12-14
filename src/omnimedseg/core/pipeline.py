@@ -15,6 +15,7 @@ from omnimedseg.core.cards import get_card
 import json
 
 from omnimedseg.core.errors import ConversionError, DownloadError, ManualDownloadRequired, PipelineError
+from omnimedseg.core.labels import normalize_2d_labels
 from omnimedseg.converters.registry import convert_dataset
 from omnimedseg.downloaders.download_datasets import download_dataset, extract_all_zips
 from omnimedseg.utils.dataset_utils import check_filename_map, remove_raw_data, filter_empty_labels
@@ -148,6 +149,7 @@ def _convert(dataset: str, modality: str, filter_pattern, new_folder: bool,
 
     try:
         convert_dataset(modality, dataset)
+        normalize_2d_labels(dataset, converted_path)
         _check_converted(dataset, converted_path)
     except BaseException:
         # Never leave half-written output where it looks like a finished conversion.
