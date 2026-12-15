@@ -10,7 +10,7 @@ import shutil
 
 def convert_crossmoda():
     converted_path = os.path.join(data_root(), 'MRI', 'CROSSMODA', 'converted')
-    label_classes = ['vestibular_shwannoma', 'cochlea']
+    label_classes = ['vestibular_schwannoma', 'cochlea']
     ensure_directories(converted_path, label_classes)
 
     extracted_base = os.path.join(data_root(), 'MRI', 'CROSSMODA', 'extracted')
@@ -94,7 +94,7 @@ def process_patient(patient, idx_start, converted_path, image_dest):
         shutil.copy(nii_file, os.path.join(image_dest, filename))
 
         if t == 't1':
-            shutil.copy(vs, os.path.join(converted_path, "labels", "vestibular_shwannoma", filename))
+            shutil.copy(vs, os.path.join(converted_path, "labels", "vestibular_schwannoma", filename))
         elif cochlea and t == 't2':
             shutil.copy(cochlea, os.path.join(converted_path, "labels", "cochlea", filename))
             label_source_cochlea = [el.rstrip().split("->")[0] for el in lines if f"/{i}/" in el][0]
@@ -106,7 +106,7 @@ def process_patient(patient, idx_start, converted_path, image_dest):
 
         if t == 't1':
             label_source_vs = [el.rstrip().split("->")[0] for el in lines if f"/{i}/" in el][0]
-            temp_dict["vestibular_shwannoma"] = label_source_vs
+            temp_dict["vestibular_schwannoma"] = label_source_vs
         elif cochlea and t == 't2':
             temp_dict["cochlea"] = label_source_cochlea
 
