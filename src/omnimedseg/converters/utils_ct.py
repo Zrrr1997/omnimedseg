@@ -729,6 +729,24 @@ def convert_msd(name, target, subdir, images_dir='imagesTr', labels_dir='labelsT
 
 
 
+def reorient_to_image_grid(label_data, label_affine, img):
+    """Label voxels in the image's axis order, if the label is the image grid with flipped/swapped axes.
+
+    dcm2niix stores DICOM scans with the rows flipped (LAS), platipy stores RTSTRUCT masks as LPS:
+    same voxels, opposite row order. The image affine is copied onto the label below, so without
+    this the masks end up flipped front to back. Labels on any other grid are returned unchanged.
+    """
+    if label_data.ndim != 3 or np.allclose(label_affine, img.affine, atol=1e-2):
+        return label_data
+    ornt = nib.orientations.ornt_transform(nib.orientations.io_orientation(label_affine),
+                                           nib.orientations.io_orientation(img.affine))
+    affine = label_affine @ nib.orientations.inv_ornt_aff(ornt, label_data.shape)
+    data = nib.orientations.apply_orientation(label_data, ornt)
+    if data.shape == tuple(img.shape[:3]) and np.allclose(affine, img.affine, atol=1e-2):
+        return data
+    return label_data
+
+
 def align_label_to_image(image_path, label_path, aligned_label_path):
     """
     Align label to image space 
@@ -751,6 +769,8 @@ def align_label_to_image(image_path, label_path, aligned_label_path):
     else:
         label_data = label.get_fdata()
     
+    label_data = reorient_to_image_grid(label_data, label.affine, img)
+
     if label_data.shape[0] == img.shape[2] and label_data.shape[2] != img.shape[2]:
         label_data = np.transpose(label_data, (1, 2, 0))
 
