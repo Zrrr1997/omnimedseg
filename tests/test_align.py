@@ -3,7 +3,7 @@
 import nibabel as nib
 import numpy as np
 
-from omnimedseg.converters.utils_ct import align_label_to_image
+from omnimedseg.converters.utils_ct import align_all_pairs, align_label_to_image
 
 
 def _save(path, data, affine):
@@ -62,3 +62,23 @@ def test_mask_with_an_unrelated_header_keeps_its_voxel_order(tmp_path):
     align_label_to_image(str(tmp_path / "img.nii.gz"), str(tmp_path / "mask.nii.gz"), str(tmp_path / "out.nii.gz"))
 
     assert np.array_equal(np.asarray(nib.load(str(tmp_path / "out.nii.gz")).dataobj) > 0.5, mask > 0)
+
+
+def test_reoriented_masks_are_reported(tmp_path, capsys):
+    shape = (20, 30, 10)
+    las, lps = _las_and_lps(shape)
+    conv = tmp_path / "converted"
+    (conv / "images").mkdir(parents=True)
+    _save(conv / "images" / "000000.nii.gz", np.zeros(shape, np.int16), las)
+    _save(conv / "images" / "000001.nii.gz", np.zeros(shape, np.int16), las)
+    mask = np.zeros(shape, np.uint8)
+    mask[5:8, 2:6, 4:6] = 1
+    for label_class, affine in (("bladder", lps), ("rectum", las)):
+        (conv / "labels" / label_class).mkdir(parents=True)
+        for f in ("000000.nii.gz", "000001.nii.gz"):
+            _save(conv / "labels" / label_class / f, mask, affine)
+
+    successful, failed, _ = align_all_pairs(str(conv), max_workers=1, show_progress=False)
+
+    assert (successful, failed) == (4, 0)
+    assert "note: 2 of 4 masks were stored with flipped or swapped axes" in capsys.readouterr().out

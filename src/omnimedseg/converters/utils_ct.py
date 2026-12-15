@@ -769,7 +769,9 @@ def align_label_to_image(image_path, label_path, aligned_label_path):
     else:
         label_data = label.get_fdata()
     
+    original_data = label_data
     label_data = reorient_to_image_grid(label_data, label.affine, img)
+    reoriented = label_data is not original_data
 
     if label_data.shape[0] == img.shape[2] and label_data.shape[2] != img.shape[2]:
         label_data = np.transpose(label_data, (1, 2, 0))
@@ -791,7 +793,7 @@ def align_label_to_image(image_path, label_path, aligned_label_path):
         nib.save(aligned_label, aligned_label_path)
     
     
-    return image_path, aligned_label_path
+    return image_path, aligned_label_path, reoriented
 
 
 def get_image_label_pairs(converted_path):
@@ -816,10 +818,10 @@ def process_single_pair(args):
     image_path, label_path = args
     try:
         # aligned_label_path is the same as label_path (overwrite)
-        align_label_to_image(image_path, label_path, label_path)
-        return True, image_path, None
+        _, _, reoriented = align_label_to_image(image_path, label_path, label_path)
+        return True, image_path, None, label_path if reoriented else None
     except Exception as e:
-        return False, image_path, str(e)
+        return False, image_path, str(e), None
 
 def align_all_pairs(converted_path, max_workers=None, show_progress=True):
     """
@@ -845,7 +847,8 @@ def align_all_pairs(converted_path, max_workers=None, show_progress=True):
     successful = 0
     failed = 0
     failed_pairs = []
-    
+    reoriented = []
+
     if show_progress:
         print(f"Processing with {max_workers or 'all available'} workers...")
     
@@ -857,7 +860,9 @@ def align_all_pairs(converted_path, max_workers=None, show_progress=True):
         if show_progress:
             with tqdm(total=len(pairs), desc="Aligning labels", unit="pair") as pbar:
                 for future in as_completed(futures):
-                    success, image_path, error = future.result()
+                    success, image_path, error, flipped = future.result()
+                    if flipped:
+                        reoriented.append(flipped)
                     if success:
                         successful += 1
                     else:
@@ -868,13 +873,25 @@ def align_all_pairs(converted_path, max_workers=None, show_progress=True):
                     pbar.update(1)
         else:
             for future in as_completed(futures):
-                success, image_path, error = future.result()
+                success, image_path, error, flipped = future.result()
+                if flipped:
+                    reoriented.append(flipped)
                 if success:
                     successful += 1
                 else:
                     failed += 1
                     failed_pairs.append((image_path, error))
     
+    # Masks stored with flipped/swapped axes: before the reorientation step these were mirrored
+    if reoriented:
+        per_class = {}
+        for path in reoriented:
+            label_class = os.path.basename(os.path.dirname(path))
+            per_class[label_class] = per_class.get(label_class, 0) + 1
+        classes = ", ".join(f"{c} {n}" for c, n in sorted(per_class.items()))
+        print(f"note: {len(reoriented)} of {len(pairs)} masks were stored with flipped or swapped axes "
+              f"and were put back on their image's grid ({classes})")
+
     # Print summary
     if show_progress:        
         if failed_pairs:
