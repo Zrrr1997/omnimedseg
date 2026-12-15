@@ -1,4 +1,4 @@
-name: PITUITORY_TUMOR
+name: PITUITARY_TUMOR
 modality: MRI
 download:
   method: auto

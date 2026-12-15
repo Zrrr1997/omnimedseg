@@ -110,9 +110,19 @@ def load_cards() -> Dict[str, DatasetCard]:
     return cards
 
 
+# Old dataset names (fixed typos) still accepted on the command line and in get_card.
+RENAMED_DATASETS = {"PITUITORY_TUMOR": "PITUITARY_TUMOR"}
+
+
+def current_name(name: str) -> str:
+    """The dataset's current name for a possibly renamed one (upper case)."""
+    key = name.upper()
+    return RENAMED_DATASETS.get(key, key)
+
+
 def get_card(name: str) -> DatasetCard:
     try:
-        return load_cards()[name]
+        return load_cards()[current_name(name)]
     except KeyError:
         raise UnknownDatasetError(f"Unknown dataset '{name}'") from None
 
