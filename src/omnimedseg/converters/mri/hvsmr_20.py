@@ -12,7 +12,7 @@ def convert_hvsmr_20():
     converted_path = os.path.join(data_root(), 'MRI', 'HVSMR_20', 'converted')
 
     # Create label mapping
-    label_classes = ['left_ventricle', 'right_ventricle', 'left_atrium', 'right_atrium', 'aorta', 'pulmonary_atrery', 'superior_vena_cava', 'inferior_vena_cava']
+    label_classes = ['left_ventricle', 'right_ventricle', 'left_atrium', 'right_atrium', 'aorta', 'pulmonary_artery', 'superior_vena_cava', 'inferior_vena_cava']
     ensure_directories(converted_path, label_classes)
 
     extracted_base = os.path.join(data_root(), 'MRI', 'HVSMR_20', 'extracted', 'orig')

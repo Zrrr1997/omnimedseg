@@ -14,7 +14,7 @@ from typing import Dict, List
 
 import yaml
 
-from omnimedseg.core.cards import MODALITIES, DatasetCard, load_cards
+from omnimedseg.core.cards import MODALITIES, RENAMED_DATASETS, DatasetCard, current_name, load_cards
 from omnimedseg.core.errors import PipelineError
 from omnimedseg.core.paths import data_root, dataset_dir
 from omnimedseg.core.pipeline import INCOMPLETE_MARKER, process_datasets
@@ -57,7 +57,9 @@ def select_cards(names: List[str], modalities: List[str] = None, all_datasets: b
     selected: "OrderedDict[str, DatasetCard]" = OrderedDict()
     unknown = []
     for name in names or []:
-        key = name.upper()
+        key = current_name(name)
+        if name.upper() in RENAMED_DATASETS:
+            logger.warning(f"{name} was renamed to {key}; using {key}")
         if key in cards:
             selected[key] = cards[key]
         else:

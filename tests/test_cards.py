@@ -65,3 +65,10 @@ def test_unknown_dataset_is_a_lookup_error():
 def test_dependencies():
     assert get_card("DAP_ATLAS").depends_on == ["AUTOPET_2024_CT"]
     assert get_card("COUINAUD").depends_on == ["MSD_HEPATIC_VESSEL"]
+
+
+def test_renamed_dataset_still_resolves():
+    # PITUITORY_TUMOR was a typo; the old name keeps working
+    assert get_card("PITUITORY_TUMOR").name == "PITUITARY_TUMOR"
+    from omnimedseg.cli.commands import select_cards
+    assert [c.name for c in select_cards(["pituitory_tumor"])] == ["PITUITARY_TUMOR"]
