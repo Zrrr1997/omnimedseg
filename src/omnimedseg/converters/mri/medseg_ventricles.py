@@ -32,7 +32,10 @@ def convert_medseg_ventricles():
 
         label_file = file.replace('/Images/', '/Masks/')
         dest_label_path = os.path.join(converted_path, 'labels', 'ventricles', filename)
-        shutil.copy(label_file, dest_label_path)
+        # Masks 06-10 have a broken NIfTI header extension that nibabel cannot read (SimpleITK can):
+        # write a clean 0/1 copy instead of the original bytes.
+        label = sitk.ReadImage(label_file)
+        sitk.WriteImage(sitk.Cast(label > 0, sitk.sitkUInt8), dest_label_path)
 
         return filename, {'image': file, 'ventricles': label_file}
 

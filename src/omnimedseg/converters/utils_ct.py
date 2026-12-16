@@ -456,6 +456,23 @@ def match_and_save_niftis(name, converted_path, label_substring, label_name):
 
     save_mapping(converted_path, filename_map)
 
+def find_rtstruct(folder):
+    """The RTSTRUCT among the .dcm files of a patient folder, else the first .dcm, else None.
+
+    Some patients have both a DICOM-SEG and an RTSTRUCT (NSCLC_RADIOMICS): taking whichever file
+    the directory listing gives first dropped about half of them.
+    """
+    dcm_files = sorted(os.path.join(folder, el) for el in os.listdir(folder) if el.endswith('.dcm'))
+    for path in dcm_files:
+        try:
+            ds = pydicom.dcmread(path, stop_before_pixels=True, specific_tags=["SOPClassUID"])
+        except Exception:
+            continue
+        if getattr(ds.get("SOPClassUID"), "name", "") == "RT Structure Set Storage":
+            return path
+    return dcm_files[0] if dcm_files else None
+
+
 def process_rtstruct(file, label_substring):
     try:
         nifti_file = next((
@@ -463,11 +480,7 @@ def process_rtstruct(file, label_substring):
             for el in os.listdir(file)
             if el.endswith('.nii.gz') and label_substring not in el and 'Struct' not in el
         ), None)
-        rtstruct_file = next((
-            os.path.join(file, el)
-            for el in os.listdir(file)
-            if el.endswith('.dcm')
-        ), None)
+        rtstruct_file = find_rtstruct(file)
         if nifti_file is None:
             return f"{os.path.basename(file)}: no converted image"
         if rtstruct_file is None:
