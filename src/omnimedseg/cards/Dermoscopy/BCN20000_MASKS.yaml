@@ -1,0 +1,47 @@
+name: BCN20000_MASKS
+modality: Dermoscopy
+download:
+  method: auto
+  urls:
+  - https://zenodo.org/records/24858007/files/BCN20000-Masks.zip?download=1
+  - https://figshare.com/ndownloader/files/45833178
+  - https://figshare.com/ndownloader/files/45833172
+  sha256:
+    BCN20000-Masks.zip: 30e26cb78f809e5771979db266dbc6ac56f684e03773374525d1235660c6201d
+    BCN_20k_train.zip: 319c2895d6c07e9e36645bea9d09bac4456c16c96ba368130cc32e1dd895fc9f
+    BCN_20k_test.zip: afd18ffac1f4ed8b0c62de58c24be2705164feeb1b09abc7d45b6664158fd93e
+extract:
+  filter_patterns: []
+  new_folder: false
+license:
+  spdx: CC-BY-4.0
+  text: CC BY 4.0 (images and masks)
+  non_commercial: false
+source:
+  homepage: https://zenodo.org/records/24858007
+  citation: |-
+    @article{hernandezperez2024bcn20000,
+    title = {{BCN20000}: Dermoscopic Lesions in the Wild},
+    author = {Hernández-Pérez, Carlos and Combalia, Marc and Podlipnik, Sebastian and Codella, Noel C. F. and Rotemberg, Veronica and Halpern, Allan C. and Reiter, Ofer and Carrera, Cristina and Barreiro, Alicia and Helba, Brian and Puig, Susana and Vilaplana, Veronica and Malvehy, Josep},
+    journal = {Scientific Data},
+    publisher = {Springer Science and Business Media LLC},
+    volume = {11},
+    number = {1},
+    year = {2024},
+    doi = {10.1038/s41597-024-03387-w},
+    url = {https://doi.org/10.1038/s41597-024-03387-w}
+    }
+    @dataset{najafzadeh_2026_24858007,
+    title = {{STAPLE}-Based Reference Segmentation Masks for the {BCN20000} Dermoscopic Dataset},
+    author = {Najafzadeh, Hossein},
+    publisher = {Zenodo},
+    month = dec,
+    year = {2026},
+    doi = {10.5281/zenodo.24858007},
+    url = {https://doi.org/10.5281/zenodo.24858007}
+    }
+radar_doi: null
+depends_on: []
+notes: Images come from Figshare (doi 10.6084/m9.figshare.24140028), masks from Zenodo. The two name files differently, so
+  converters/bcn20000_masks_pairs.csv links them. It covers the 16,001 images the mask record documents; the 69 of them
+  whose mask is empty are left out.

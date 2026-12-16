@@ -1,0 +1,43 @@
+name: AMOS_MRI
+modality: MRI
+download:
+  method: auto
+  urls:
+  - https://zenodo.org/records/7262581/files/amos22.zip?download=1
+  sha256:
+    amos22.zip: d2fbf2c31abba9824d183f05741ce187b17905b8cca64d1078eabf1ba96775c2
+extract:
+  filter_patterns:
+  - amos22/imagesTr/amos_05
+  - amos22/imagesTr/amos_06
+  - amos22/labelsTr/amos_05
+  - amos22/labelsTr/amos_06
+  - amos22/imagesVa/amos_05
+  - amos22/imagesVa/amos_06
+  - amos22/labelsVa/amos_05
+  - amos22/labelsVa/amos_06
+  new_folder: false
+license:
+  spdx: CC-BY-4.0
+  text: CC BY 4.0
+  non_commercial: false
+source:
+  homepage: https://zenodo.org/records/7262581
+  citation: |-
+    @inproceedings{NEURIPS2022_ee604e1b,
+    author = {Ji, Yuanfeng and Bai, Haotian and GE, Chongjian and Yang, Jie and Zhu, Ye and Zhang, Ruimao and Li, Zhen and Zhanng, Lingyan and Ma, Wanling and Wan, Xiang and Luo, Ping},
+    booktitle = {Advances in Neural Information Processing Systems},
+    doi = {10.52202/068431-2661},
+    editor = {S. Koyejo and S. Mohamed and A. Agarwal and D. Belgrave and K. Cho and A. Oh},
+    pages = {36722--36732},
+    publisher = {Curran Associates, Inc.},
+    title = {AMOS: A Large-Scale Abdominal Multi-Organ Benchmark for Versatile Medical Image Segmentation},
+    url = {https://proceedings.neurips.cc/paper_files/paper/2022/file/ee604e1bedbd069d9fc9328b7b9584be-Paper-Datasets_and_Benchmarks.pdf},
+    volume = {35},
+    year = {2022}
+    }
+radar_doi: null
+depends_on: []
+notes: The 60 MRI scans (case numbers above 500) of the training (40) and validation (20) splits; the labels of the test split are
+  not public. Same 24 GB archive as AMOS_CT - copy amos22.zip from there to skip the download. dataset.json inside
+  the archive says CC-BY-SA 4.0, the Zenodo record CC BY 4.0.

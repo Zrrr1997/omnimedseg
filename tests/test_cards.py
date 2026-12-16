@@ -8,11 +8,11 @@ CARDS = load_cards()
 
 # Known gaps, tracked so they are not forgotten. Remove names from here as they are filled in.
 KNOWN_MISSING_LICENSE = {"POLYP_GEN"}  # not part of the RADAR4KIT release
-KNOWN_MISSING_RADAR = {"POLYP_GEN"}
+KNOWN_MISSING_RADAR = {"POLYP_GEN", "AMOS_CT", "AMOS_MRI", "BCN20000_MASKS"}  # last three: not uploaded yet
 
 
 def test_all_cards_load():
-    assert len(CARDS) == 155
+    assert len(CARDS) == 158
 
 
 def test_every_modality_has_cards():
