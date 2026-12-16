@@ -6,6 +6,8 @@ from omnimedseg.converters.utils_ct import *
 import nibabel as nib
 from concurrent.futures import ProcessPoolExecutor
 
+from omnimedseg.converters.ct.colorectal_liver_metastases import read_segment_files
+
 
 def convert_qin_prostate():
     converted_path = os.path.join(data_root(), 'MRI', 'QIN_PROSTATE', 'converted')
@@ -37,6 +39,16 @@ def convert_dicom_segs(name, converted_path):
         process_dicom_seg(path)
 
 
+# Segment label in the QIN-PROSTATE SEG files -> position in a block of four (dicom_seg_<4k + position>).
+# The T2 SEGs of some patients have no 'Normal' segment, so the segment number is not the class.
+SEGMENT_POSITION = {'normal': 0, 'peripheral zone of the prostate': 1, 'lesion': 2, 'prostate': 3}
+
+
+def segment_position(segment_label):
+    """Position of a SEG segment in its block of four (the class), or None for an unknown segment."""
+    return SEGMENT_POSITION.get(segment_label.strip().lower())
+
+
 def process_dicom_seg(path):
     try:
         if len([el for el in os.listdir(path) if el.endswith('.dcm')]) == 0:
@@ -62,16 +74,20 @@ def process_dicom_seg(path):
             else:
                 max_index = 0
 
-
-            for i in range(1, 5):
-                if os.path.exists(os.path.join(path, f'{i}.nii.gz')):
-                    shutil.move(os.path.join(path, f'{i}.nii.gz'), os.path.join(path, f'dicom_seg_{max_index + i - 1}.nii.gz'))
-                log_file = os.path.join(path, 'log.txt')
-                with open(log_file, 'r') as f:
-                    dicom_source = [el.split('->')[0].rstrip() for el in f.readlines() if dicom_seg_file in el][0]
+            log_file = os.path.join(path, 'log.txt')
+            with open(log_file, 'r') as f:
+                dicom_source = [el.split('->')[0].rstrip() for el in f.readlines() if dicom_seg_file in el][0]
+            for fname, segment_label in read_segment_files(os.path.join(path, 'meta.json')).items():
+                position = segment_position(segment_label)
+                if position is None or not os.path.exists(os.path.join(path, fname)):
+                    print(f"Skipping segment '{segment_label}' in {dicom_seg_file}")
+                    if os.path.exists(os.path.join(path, fname)):
+                        os.remove(os.path.join(path, fname))
+                    continue
+                target = os.path.join(path, f'dicom_seg_{max_index + position}.nii.gz')
+                shutil.move(os.path.join(path, fname), target)
                 with open(log_file, 'a+') as f:
-                    f.write(f"{dicom_source} -> {os.path.join(path, f'dicom_seg_{max_index + i - 1}.nii.gz')}\n")
-            
+                    f.write(f"{dicom_source} -> {target}\n")
 
     except Exception as e:
         print(f"Failed to process DICOM SEG {path}: {e}")
@@ -214,7 +230,13 @@ def process_nifti_case_qin_prostate(file):
     ]
 
 
-    paired_nifti_segs = [el for el in nifti_segs if int(el.split("dicom_seg_")[1].split(".nii.gz")[0]) % 4 == 0]
+    # One SEG file per block of four indices; its first present segment stands for the block.
+    def seg_index(path):
+        return int(path.split("dicom_seg_")[1].split(".nii.gz")[0])
+    blocks = {}
+    for el in sorted(nifti_segs, key=seg_index):
+        blocks.setdefault(seg_index(el) // 4, el)
+    paired_nifti_segs = [blocks[b] for b in sorted(blocks)]
 
 
     for i, nifti_seg in enumerate(paired_nifti_segs):
@@ -222,7 +244,7 @@ def process_nifti_case_qin_prostate(file):
         os.makedirs(os.path.join(file, str(i)), exist_ok=True)
         seg = nib.load(nifti_seg)
         shutil.copy(nifti_seg, os.path.join(file, str(i), os.path.basename(nifti_seg)))
-        for j in range(1, 4):
+        for j in range(1, 4 - seg_index(nifti_seg) % 4):
             if os.path.exists(nifti_seg.replace(f"dicom_seg_{int(nifti_seg.split('dicom_seg_')[1].split('.nii.gz')[0])}", f"dicom_seg_{int(nifti_seg.split('dicom_seg_')[1].split('.nii.gz')[0]) + j}")):
                 shutil.copy(nifti_seg.replace(f"dicom_seg_{int(nifti_seg.split('dicom_seg_')[1].split('.nii.gz')[0])}", f"dicom_seg_{int(nifti_seg.split('dicom_seg_')[1].split('.nii.gz')[0]) + j}"), os.path.join(file, str(i), os.path.basename(nifti_seg.replace(f"dicom_seg_{int(nifti_seg.split('dicom_seg_')[1].split('.nii.gz')[0])}", f"dicom_seg_{int(nifti_seg.split('dicom_seg_')[1].split('.nii.gz')[0]) + j}"))))
         for nifti_file in nifti_files:
@@ -266,10 +288,14 @@ def process_nifti_case_qin_prostate(file):
                             if os.path.exists(os.path.join(file, str(i), 'Prostate_With_e-coil_C-_100.nii.gz')):
                                 os.remove(os.path.join(file, str(i), 'Prostate_With_e-coil_C-_100.nii.gz'))
 
-    for i in range(6):
+    for i in range(len(paired_nifti_segs)):
         temp_dict = {}
 
-        nifti_file = os.path.join(file, str(i), [el for el in os.listdir(os.path.join(file, str(i))) if 'dicom_seg' not in el][0])
+        images = [el for el in os.listdir(os.path.join(file, str(i))) if 'dicom_seg' not in el]
+        if not images:
+            print(f"{os.path.basename(file)}: no scan matches SEG group {i}")
+            continue
+        nifti_file = os.path.join(file, str(i), images[0])
         image = nib.load(nifti_file)
         nifti_segs = [os.path.join(file, str(i), el) for el in os.listdir(os.path.join(file, str(i))) if 'dicom_seg' in el]
 

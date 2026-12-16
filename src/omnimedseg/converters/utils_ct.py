@@ -239,6 +239,46 @@ def seg_copy_name(dicom_dir):
     return os.path.join(dicom_dir, dcm_files[0]), f"{series_uid}.dcm"
 
 
+REFERENCED_SERIES_FILE = 'referenced_series.txt'
+
+
+def referenced_scans(patient_dir, rt_path):
+    """Converted scans (in patient_dir) of the series the RTSTRUCT in rt_path was drawn on.
+
+    process_rtstruct writes the series UID to rt_path; log.txt maps each scan to its DICOM folder,
+    which TCIA names after the series UID. dcm2niix can split one series into several files.
+    """
+    ref_file = os.path.join(rt_path, REFERENCED_SERIES_FILE)
+    if not os.path.exists(ref_file):
+        return []
+    with open(ref_file) as f:
+        series_uid = f.read().strip()
+    scans = []
+    with open(os.path.join(patient_dir, 'log.txt')) as f:
+        for line in f:
+            source, _, out = line.partition('->')
+            out = out.strip()
+            if os.path.basename(os.path.normpath(source.strip())) == series_uid and out.endswith('.nii.gz') \
+                    and os.path.dirname(out) == os.path.normpath(patient_dir) and os.path.exists(out) \
+                    and out not in scans:
+                scans.append(out)
+    return sorted(scans)
+
+
+def scan_for_mask(patient_dir, rt_path, mask_file):
+    """The referenced scan with the mask's grid size, or None."""
+    shape = nib.load(mask_file).shape[:3]
+    return next((scan for scan in referenced_scans(patient_dir, rt_path)
+                 if nib.load(scan).shape[:3] == shape), None)
+
+
+def remove_nifti(nii_file):
+    """Delete a converted scan and its dcm2niix sidecar; either may be missing."""
+    for path in (nii_file, nii_file[:-len('.nii.gz')] + '.json'):
+        if os.path.exists(path):
+            os.remove(path)
+
+
 def process_dicom_case(file, name, extracted_base, converted_path):
     dicom_dir = os.path.join(file, os.path.basename(file)) if 'DICOM_anon' not in file else file
 
@@ -291,7 +331,8 @@ def process_dicom_case(file, name, extracted_base, converted_path):
             series_files = reader.GetGDCMSeriesFileNames(dicom_dir, series_ids[0])
             reader.SetFileNames(series_files)
             image = reader.Execute()
-            output_file = os.path.join(output_dir, f"{patient_id}.nii.gz")
+            # One name per series: a patient can have several series that dcm2niix cannot read.
+            output_file = os.path.join(output_dir, f"{patient_id}_{os.path.basename(os.path.normpath(file))}.nii.gz")
             sitk.WriteImage(image, output_file)
             output_files.append(output_file)
 
@@ -404,6 +445,8 @@ def process_nifti_case(file, idx, name, converted_path, label_substring, label_n
                 label_name_local = pancreatic_label_map(nifti_seg)
             else:
                 label_name_local = label_name
+            if label_name_local is None:  # a structure the dataset does not keep
+                continue
 
             target_path = os.path.join(converted_path, 'labels', label_name_local, filename)
             os.makedirs(os.path.dirname(target_path), exist_ok=True)
@@ -572,11 +615,16 @@ def process_rtstruct(file, label_substring):
                         image_source = os.path.join(data_root(), 'MRI', dataset, 'extracted', series_uid, series_uid)
                         os.makedirs(os.path.join(file, f'{i}'), exist_ok=True)
                         rt_path = os.path.join(file, f'{i}')
-                        if dataset == 'CROSSMODA':
-                            prefix = 'Struct_' + ds.StructureSetLabel
-                        else:
-                            prefix = 'Struct_'
-                        convert_rtstruct(image_source, rtstruct_file, prefix=prefix, output_dir=rt_path)
+                        if not os.path.isdir(image_source):
+                            # The scan this RTSTRUCT was drawn on is not in the collection (CROSSMODA
+                            # VS-SEG-199 has no T1): skip only this RTSTRUCT, not the whole patient.
+                            print(f"{os.path.basename(file)}: {os.path.basename(rtstruct_file)} refers to a "
+                                  f"series that is not in the download ({series_uid}); skipped")
+                            continue
+                        convert_rtstruct(image_source, rtstruct_file, prefix='Struct_', output_dir=rt_path)
+                        # The scan the masks belong to, so it can be paired by reference instead of by size.
+                        with open(os.path.join(rt_path, REFERENCED_SERIES_FILE), 'w') as f:
+                            f.write(series_uid)
                         with open(os.path.join(file, 'log.txt'), 'a+') as f:
                             dicom_src = [el.split('->')[0].rstrip() for el in lines if rtstruct_file in el][0]
                             out_file = [os.path.join(rt_path, el) for el in os.listdir(rt_path) if 'Struct_' in el][0]
@@ -591,9 +639,7 @@ def process_rtstruct(file, label_substring):
                                 if valid_uid in source:
                                     stay = True
                         if not stay:
-                            if os.path.exists(nii_file):
-                                os.remove(nii_file)
-                                os.remove(nii_file.replace('.nii.gz', '.json'))
+                            remove_nifti(nii_file)
                         else:
                             # find the first DICOM file in the folder (TCIA series also contain a LICENSE file)
                             for fname in sorted(os.listdir(sources[0].split('->')[0].rstrip())):
