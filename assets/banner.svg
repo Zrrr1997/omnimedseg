@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img" aria-label="OmniMedSeg API: 156 open medical image segmentation datasets across 9 imaging modalities, converted into one format">
+  <!-- Colours and fonts follow the OmniMedSeg Datasets and Challenge sites -->
+  <defs>
+    <radialGradient id="glow" cx="1120" cy="40" r="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff5a1f" stop-opacity="0.16"/>
+      <stop offset="0.7" stop-color="#ff5a1f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="1" y2="0.04">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#ecebe6"/>
+      <stop offset="1" stop-color="#ffb08a"/>
+    </linearGradient>
+    <style>
+      .sans { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+      .serif { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
+      .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    </style>
+  </defs>
+
+  <rect width="1280" height="400" fill="#0b0d0e"/>
+  <rect width="1280" height="400" fill="url(#glow)"/>
+
+  <!-- logo mark -->
+  <g transform="translate(64 48) scale(0.875)">
+    <rect width="32" height="32" fill="#0b0d0e"/>
+    <g fill="#3a4245">
+      <rect x="5" y="5" width="6" height="6"/><rect x="13" y="5" width="6" height="6"/><rect x="21" y="5" width="6" height="6"/>
+      <rect x="5" y="13" width="6" height="6"/><rect x="21" y="13" width="6" height="6"/>
+      <rect x="5" y="21" width="6" height="6"/><rect x="13" y="21" width="6" height="6"/><rect x="21" y="21" width="6" height="6"/>
+    </g>
+    <rect x="13" y="13" width="6" height="6" fill="#ff5a1f"/>
+  </g>
+  <text x="104" y="69" class="mono" font-size="13" letter-spacing="1.8" fill="#8b918f">OPEN DATA · 156 DATASETS · 9 IMAGING MODALITIES</text>
+
+  <!-- title -->
+  <text x="60" y="196" class="sans" font-size="118" font-weight="800" letter-spacing="-4.5" fill="url(#word)" textLength="700" lengthAdjust="spacingAndGlyphs">OmniMedSeg</text>
+  <text x="790" y="196" class="serif" font-size="118" font-style="italic" letter-spacing="-2" fill="#ff5a1f">API</text>
+
+  <!-- lede -->
+  <text x="64" y="252" class="sans" font-size="23" fill="#c3c6c1">Download 156 open medical image segmentation datasets and convert them</text>
+  <text x="64" y="284" class="sans" font-size="23" fill="#c3c6c1">into one format: PNG / NIfTI, one binary mask per class.</text>
+
+  <!-- modalities, in the order and colours of the sites -->
+  <line x1="64" y1="324" x2="1216" y2="324" stroke="#23292b"/>
+  <g class="mono" font-size="13" letter-spacing="0.6" fill="#8b918f">
+    <circle cx="68" cy="355" r="4" fill="#ff5a1f"/><text x="80" y="360">CT</text>
+    <circle cx="128" cy="355" r="4" fill="#ff9a5c"/><text x="140" y="360">MRI</text>
+    <circle cx="198" cy="355" r="4" fill="#ffd08a"/><text x="210" y="360">Ultrasound</text>
+    <circle cx="324" cy="355" r="4" fill="#e8e3d3"/><text x="336" y="360">X-ray</text>
+    <circle cx="410" cy="355" r="4" fill="#39e6a3"/><text x="422" y="360">Fundus</text>
+    <circle cx="504" cy="355" r="4" fill="#2bb58a"/><text x="516" y="360">OCT</text>
+    <circle cx="574" cy="355" r="4" fill="#4cc9f0"/><text x="586" y="360">Endoscopy</text>
+    <circle cx="690" cy="355" r="4" fill="#3a87c7"/><text x="702" y="360">Dermoscopy</text>
+    <circle cx="816" cy="355" r="4" fill="#8f7cf0"/><text x="828" y="360">Microscopy</text>
+  </g>
+  <text x="1216" y="360" class="mono" font-size="13" letter-spacing="1.8" fill="#ff5a1f" text-anchor="end">CHALLENGE 2027 →</text>
+</svg>

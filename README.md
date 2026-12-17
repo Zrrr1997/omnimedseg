@@ -1,167 +1,95 @@
-# 🏥 OmniMedSeg
-
 <p align="center">
-  <img src="assets/banner.png" alt="OmniMedSeg Banner" width="100%">
+  <img src="assets/banner.svg" alt="OmniMedSeg API: 156 open medical image segmentation datasets across 9 imaging modalities, converted into one format" width="100%">
 </p>
 
-<div align="center">
-
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg?style=flat-square&logo=python&logoColor=white)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square&logo=opensourceinitiative&logoColor=white)](https://opensource.org/licenses/MIT)
-[![Datasets](https://img.shields.io/badge/datasets-155-brightgreen.svg?style=flat-square&logo=databricks&logoColor=white)](https://zrrr1997.github.io/omnimedseg-datasets/)
-[![Modalities](https://img.shields.io/badge/modalities-9-orange.svg?style=flat-square&logo=academia&logoColor=white)](https://zrrr1997.github.io/omnimedseg-datasets/)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square&logo=github&logoColor=white)](http://makeapullrequest.com)
-
-**A comprehensive tool for downloading, extracting, and converting medical imaging segmentation datasets into a standardized format.**
-
-</div>
+<p align="center">
+  <a href="https://zrrr1997.github.io/omnimedseg-datasets/"><b>Dataset list</b></a> &nbsp;·&nbsp;
+  <a href="https://zrrr1997.github.io/omnimedseg-datasets/format.html">Data format</a> &nbsp;·&nbsp;
+  <a href="https://zrrr1997.github.io/omnimedseg-challenge/">Challenge 2027</a> &nbsp;·&nbsp;
+  <a href="https://doi.org/10.35097/qkc5m4kzran3g1yc">Dataset DOI · RADAR4KIT</a> &nbsp;·&nbsp;
+  <a href="https://publikationen.bibliothek.kit.edu/1000194202/183125916">Preprint</a>
+</p>
 
 ---
 
-## 📊 Dataset Browser
+Public medical image segmentation data is rarely ready to use. Every dataset comes in its own
+format, folder layout and label convention, and getting one into a training loop takes days.
 
-**Explore all 155 datasets** in a searchable, sortable table with filters by modality, license, and more.
+**OmniMedSeg** downloads **156 openly available datasets** across **9 imaging modalities** and
+converts them into one format: PNG for 2D, NIfTI for 3D, one binary mask per class, and a map back
+to every source file. One command per dataset.
 
-<p align="center">
-  <a href="https://zrrr1997.github.io/omnimedseg-datasets/">
-    <img src="https://img.shields.io/badge/🔍_Browse_All_Datasets-0f3460?style=for-the-badge&logo=github&logoColor=white" alt="Browse Datasets">
-  </a>
-  <a href="https://publikationen.bibliothek.kit.edu/1000194202">
-    <img src="https://img.shields.io/badge/📖_Read_Paper-1a1a2e?style=for-the-badge&logo=arxiv&logoColor=white" alt="Read Pre-print Paper">
-  </a>
-</p>
+**CT · MRI · Ultrasound · X-ray · Fundus · OCT · Endoscopy · Dermoscopy · Microscopy**
 
-👉 **[https://zrrr1997.github.io/omnimedseg-datasets/](https://zrrr1997.github.io/omnimedseg-datasets/)**
-
----
-
-## 📖 Overview
-
-Medical image segmentation datasets are the foundation of modern deep learning in healthcare, yet *"public" rarely means "directly usable."* Datasets are scattered across incompatible formats, locked behind restrictive access procedures, and buried under idiosyncratic directory structures that demand weeks of engineering before any model can be trained.
-
-**OmniMedSeg fixes this.** We provide a unified, large-scale benchmark of **155 open-licensed, directly accessible datasets** across **9 imaging modalities** — all standardized into a consistent format (PNG for 2D, NIfTI for 3D) with binary labels per class and full traceability to original sources. Behind the scenes, a modular three-layer pipeline automates everything, so you can focus on building models, not wrestling with data.
+Browse and filter all 156 datasets by modality, target and license in the
+[dataset list](https://zrrr1997.github.io/omnimedseg-datasets/).
 
 <p align="center">
-  <img src="assets/dataset_stats.svg" alt="OmniMedSeg dataset statistics" width="100%">
+  <img src="assets/dataset_stats.svg" alt="Datasets per modality" width="100%">
   <br>
-  <em>Figure 1: 155 datasets across 9 modalities.</em>
+  <em>156 datasets across 9 modalities.</em>
 </p>
 
 <p align="center">
-  <img src="assets/diversity.svg" alt="Data diversity" width="100%">
+  <img src="assets/diversity.svg" alt="Data diversity before standardization" width="100%">
   <br>
-  <em>Figure 2: The messy reality of medical imaging data — before standardization.</em>
+  <em>The source data before standardization.</em>
 </p>
 
----
+## Challenge 2027
 
-### Supported Modalities
+**Fix the model. Choose the data.** The [OmniMedSeg Challenge](https://zrrr1997.github.io/omnimedseg-challenge/)
+gives every team the same interactive nnU-Net and the same 156 training datasets. The only lever is
+the training data, and the best recipe wins. All training data is available now through this API.
 
-<div align="center">
+| Date | Step |
+|------|------|
+| Dec 2026 | Data release: all 156 training datasets |
+| 1 Apr 2027 | Launch: recipe template, baselines, scribble simulator, evaluation code |
+| Apr – Jul 2027 | Preliminary phase |
+| 1 Aug 2027 | Final submission |
+| Autumn 2027 | Results |
 
-<!-- Modality badges with hover effects -->
-<p align="center">
-  <span style="background:#1e40af;color:white;padding:8px 20px;border-radius:25px;font-weight:600;display:inline-block;margin:4px;font-size:0.9rem;box-shadow:0 2px 8px rgba(30,64,175,0.3);">🏥 CT <sup style="font-weight:400;opacity:0.8;"></sup></span>
-  <span style="background:#3730a3;color:white;padding:8px 20px;border-radius:25px;font-weight:600;display:inline-block;margin:4px;font-size:0.9rem;box-shadow:0 2px 8px rgba(55,48,163,0.3);">🧠 MRI <sup style="font-weight:400;opacity:0.8;"></sup></span>
-  <span style="background:#9d174d;color:white;padding:8px 20px;border-radius:25px;font-weight:600;display:inline-block;margin:4px;font-size:0.9rem;box-shadow:0 2px 8px rgba(157,23,77,0.3);">👁️ Fundus <sup style="font-weight:400;opacity:0.8;"></sup></span>
-  <span style="background:#065f46;color:white;padding:8px 20px;border-radius:25px;font-weight:600;display:inline-block;margin:4px;font-size:0.9rem;box-shadow:0 2px 8px rgba(6,95,70,0.3);">📡 Ultrasound <sup style="font-weight:400;opacity:0.8;"></sup></span>
-  <span style="background:#92400e;color:white;padding:8px 20px;border-radius:25px;font-weight:600;display:inline-block;margin:4px;font-size:0.9rem;box-shadow:0 2px 8px rgba(146,64,14,0.3);">🔬 Microscopy <sup style="font-weight:400;opacity:0.8;"></sup></span>
-  <span style="background:#78350f;color:white;padding:8px 20px;border-radius:25px;font-weight:600;display:inline-block;margin:4px;font-size:0.9rem;box-shadow:0 2px 8px rgba(120,53,15,0.3);">🏥 Endoscopy <sup style="font-weight:400;opacity:0.8;"></sup></span>
-  <span style="background:#4338ca;color:white;padding:8px 20px;border-radius:25px;font-weight:600;display:inline-block;margin:4px;font-size:0.9rem;box-shadow:0 2px 8px rgba(67,56,202,0.3);">👁️ OCT <sup style="font-weight:400;opacity:0.8;"></sup></span>
-  <span style="background:#7f1d1d;color:white;padding:8px 20px;border-radius:25px;font-weight:600;display:inline-block;margin:4px;font-size:0.9rem;box-shadow:0 2px 8px rgba(127,29,29,0.3);">🔍 Dermoscopy <sup style="font-weight:400;opacity:0.8;"></sup></span>
-  <span style="background:#1f2937;color:white;padding:8px 20px;border-radius:25px;font-weight:600;display:inline-block;margin:4px;font-size:0.9rem;box-shadow:0 2px 8px rgba(31,41,55,0.3);">📷 X-Ray <sup style="font-weight:400;opacity:0.8;"></sup></span>
-</p>
+Dates are tentative. See the [challenge page](https://zrrr1997.github.io/omnimedseg-challenge/) for
+rules, targets and prizes.
 
-**📊 155 datasets across 9 modalities**
+## Install
 
-</div>
-
----
-
-## ✨ Features
-
-<table align="center">
-  <tr>
-    <td width="33%" align="center">
-      <h3>🚀 Core Capabilities</h3>
-      <ul align="left">
-        <li><strong>155+ Datasets</strong> — One command access</li>
-        <li><strong>9 Modalities</strong> — Comprehensive coverage</li>
-        <li><strong>Standardized Output</strong> — Ready for ML pipelines</li>
-        <li><strong>Parallel Processing</strong> — Fast multi-threading</li>
-      </ul>
-    </td>
-    <td width="33%" align="center">
-      <h3>📦 Download Management</h3>
-      <ul align="left">
-        <li><strong>Multi-source Support</strong> — Figshare, Zenodo, TCIA, Google Drive, GitHub</li>
-        <li><strong>Integrity Checking</strong> — Verify downloaded files</li>
-      </ul>
-    </td>
-    <td width="33%" align="center">
-      <h3>🔧 Smart Tool Management</h3>
-      <ul align="left">
-        <li><strong>Automatic Installation</strong> — 7zip, unrar, dcm2niix, plastimatch</li>
-        <li><strong>Path Management</strong> — Environment setup scripts included</li>
-      </ul>
-    </td>
-  </tr>
-</table>
-
----
-
-## 🛠️ Installation
-
-### Prerequisites
-
-| Requirement | Version |
-|-------------|---------|
-| Python | 3.10+ |
-| System | Linux |
-
-### Quick Install
+Python 3.10 or newer, on Linux.
 
 ```bash
-# Create environment
 conda create -n omnimedseg python=3.10 -y
 conda activate omnimedseg
 
-# Clone the repository
 git clone https://github.com/Zrrr1997/omnimedseg.git
 cd omnimedseg
 
-# Install the package with the tested versions of the conversion tools
+# the package, with the tool versions the converters were tested with
 pip install -e . -c constraints.txt
 
-# Install system dependencies (7zip, unrar, dcm2niix, plastimatch)
+# 7zip, unrar, dcm2niix and plastimatch
 sh scripts/install_tools.sh
 source setup_path.sh
 ```
 
-> **Versions:** `pyproject.toml` only sets minimum versions. `constraints.txt` pins the versions the
-> converters were validated with, notably dcm2niix, dcmqi, SimpleITK and platipy for the DICOM
-> datasets. `pip install -e .` without it installs the newest releases, which usually work too.
+`pyproject.toml` sets only minimum versions. `constraints.txt` pins the versions the converters were
+validated with, notably dcm2niix, dcmqi, SimpleITK and platipy for the DICOM datasets. Without it,
+pip installs the newest releases, which usually work too.
 
-> **Older Linux (glibc < 2.28, e.g. Ubuntu 18.04):** use `pip install --prefer-binary -e .`
-> so pip picks prebuilt wheels instead of trying to compile `pyarrow` from source.
+On older Linux (glibc < 2.28, e.g. Ubuntu 18.04), use `pip install --prefer-binary -e .` so pip
+takes prebuilt wheels instead of compiling `pyarrow` from source.
 
-Optional extras:
-
-```bash
-pip install -e ".[dev]"            # pytest, for running the test suite
-```
-
-### Running the tests
+For the test suite, install the dev extra:
 
 ```bash
-pytest -m "not golden"   # fast: imports, CLI, dataset registry (no data needed)
-pytest -m golden         # re-converts HRF, KVASIR_SEG, MSD_SPLEEN and compares to stored checksums
+pip install -e ".[dev]"
+pytest -m "not golden"   # fast: imports, CLI, dataset cards (no data needed)
+pytest -m golden         # converts HRF, KVASIR_SEG and MSD_SPLEEN again and compares checksums
 ```
 
-The golden tests need the raw data on disk once:
-`omnimedseg prepare HRF KVASIR_SEG MSD_SPLEEN --keep-raw`.
+The golden tests need the raw data on disk once: `omnimedseg prepare HRF KVASIR_SEG MSD_SPLEEN --keep-raw`.
 
-## 🎯 Usage
+## Usage
 
 ```bash
 omnimedseg <command> [DATASET ...] [--modality M] [--all] [options]
@@ -171,20 +99,20 @@ omnimedseg <command> --help
 | Command | What it does |
 |---------|--------------|
 | `list` | All datasets with license, commercial-use terms and local status |
-| `info DATASET` | The full dataset card (source, license, citation, RADAR4KIT DOI) |
-| `prepare DATASET` | Download **and** convert — the usual way to get a dataset |
-| `download` / `extract` / `convert` | The individual pipeline steps |
+| `info DATASET` | The dataset card: source, license, citation, RADAR4KIT DOI |
+| `prepare DATASET` | Download and convert. The usual way to get a dataset |
+| `download` / `extract` / `convert` | The single pipeline steps |
 | `verify DATASET` | Check that converted files and their sources exist |
 | `clean DATASET --raw` | Delete extracted raw data (`--empty-labels`: drop empty samples) |
-| `cite DATASET ...` | BibTeX for exactly the datasets you used (+ OmniMedSeg) |
-| `browse` | Web-based dataset browser |
+| `cite DATASET ...` | BibTeX for exactly the datasets you used, plus OmniMedSeg |
+| `browse` | Web viewer for converted images and masks |
 
 ### Find datasets
 
 ```bash
 omnimedseg list                                   # everything
 omnimedseg list --modality Fundus                 # one modality (repeat -m for several)
-omnimedseg list --license commercial-ok           # licenses allowing commercial use
+omnimedseg list --license commercial-ok           # licenses that allow commercial use
 omnimedseg list --format csv > datasets.csv       # or --format json
 omnimedseg info KVASIR_SEG
 ```
@@ -192,38 +120,35 @@ omnimedseg info KVASIR_SEG
 ### Get datasets
 
 ```bash
-omnimedseg prepare PAPILA                         # download + convert one dataset
-omnimedseg prepare HRF KVASIR_SEG --keep-raw      # several; keep raw data after conversion
+omnimedseg prepare PAPILA                         # download and convert one dataset
+omnimedseg prepare HRF KVASIR_SEG --keep-raw      # several; keep the raw data
 omnimedseg prepare --modality Fundus              # a whole modality
-omnimedseg convert PAPILA --force                 # convert again without re-downloading
+omnimedseg convert PAPILA --force                 # convert again without downloading
 omnimedseg verify PAPILA
 ```
 
-If some datasets fail, the others still run; failures are summarized at the end and the exit code is 1.
+If some datasets fail, the others still run. Failures are listed at the end and the exit code is 1.
 
-### Choosing where data is stored
+### Where data is stored
 
-By default everything goes to `./datasets` (relative to where you run the command). To use another
-location, e.g. scratch space on a cluster, pass `--data-root` or set an environment variable:
+Everything goes to `./datasets`, relative to where you run the command. To use another location,
+such as scratch space on a cluster, pass `--data-root` or set an environment variable:
 
 ```bash
 omnimedseg prepare PAPILA --data-root /scratch/$USER/omnimedseg
-# or, for all commands in this shell:
-export OMNIMEDSEG_DATA_ROOT=/scratch/$USER/omnimedseg
+export OMNIMEDSEG_DATA_ROOT=/scratch/$USER/omnimedseg   # for all commands in this shell
 ```
 
-### Memory and parallel workers
+### Memory and workers
 
 Conversion runs several images or volumes in parallel, and each worker holds its data in memory.
-By default OmniMedSeg uses one worker per 4 GB of memory that is free when the conversion starts,
-at most one per CPU core, so closing other programs can allow more workers. If a large CT or
-MRI dataset still runs out of memory (the conversion stops with `BrokenProcessPool` or the process
-is killed), use fewer workers; on a large machine you can use more:
+OmniMedSeg starts one worker per 4 GB of memory that is free when the conversion starts, at most one
+per CPU core. If a large CT or MRI dataset still runs out of memory (the conversion stops with
+`BrokenProcessPool` or the process is killed), use fewer workers. On a large machine you can use more:
 
 ```bash
 omnimedseg prepare TOTAL_SEGMENTATOR --workers 2
-# or, for all commands in this shell:
-export OMNIMEDSEG_WORKERS=2
+export OMNIMEDSEG_WORKERS=2                             # for all commands in this shell
 ```
 
 ### Cite what you used
@@ -232,103 +157,81 @@ export OMNIMEDSEG_WORKERS=2
 omnimedseg cite HRF KVASIR_SEG PAPILA -o references.bib
 ```
 
-### Browse dataset images
+### Look at the data
 
 ```bash
 omnimedseg browse                                 # serves the data root on http://localhost:5000
 omnimedseg browse --port 8080 --max-images 20
 ```
 
-> The previous flag syntax (`omnimedseg --dataset PAPILA --download --convert`) still works,
-> but prints a deprecation note with the equivalent command.
+The old flag syntax (`omnimedseg --dataset PAPILA --download --convert`) still works and prints the
+equivalent new command.
 
 <p align="center">
   <img src="assets/dataset_browser.png" alt="Dataset browser" width="100%">
   <br>
-  <em>Figure 3: Our data visualization tool for an example chest X-Ray image.</em>
+  <em>The dataset browser on a chest X-ray.</em>
 </p>
 
+## Data format
 
-
-## 📁 Dataset Format
 <p align="center">
   <img src="assets/standardized_everything.svg" alt="Standardized format" width="100%">
   <br>
-  <em>Figure 4: Our unified output format: PNG/NIfTI + binary labels + full metadata.</em>
+  <em>One format for every dataset: PNG / NIfTI, one binary mask per class, a map to the source files.</em>
 </p>
 
-## Standardized Output Structure
-After conversion, each dataset follows this structure:
+Every dataset ends up in the same layout:
+
 ```
 datasets/
-└── [MODALITY]/
-    └── [DATASET_NAME]/
+└── <Modality>/
+    └── <DATASET>/
         ├── converted/
         │   ├── images/
-        │   │   ├── 000000.png
-        │   │   ├── 000001.png
+        │   │   ├── 000000.png          # .nii.gz for 3D
         │   │   └── ...
         │   ├── labels/
-        │   │   ├── [label_type_1]/
-        │   │   │   ├── 000000.png
-        │   │   │   └── 000001.png
-        │   │   ├── [label_type_2]/
-        │   │   │   ├── 000000.png
-        │   │   │   └── 000001.png
-        │   │   └── ...
+        │   │   ├── <class_1>/
+        │   │   │   ├── 000000.png      # binary mask, same name as the image
+        │   │   │   └── ...
+        │   │   └── <class_2>/
         │   └── filename_map.json
-        ├── compressed/          # Original archives
-        └── extracted/           # Raw extracted data
+        ├── extracted/                  # raw data, removed after conversion unless --keep-raw
+        └── <downloaded archives>
 ```
 
-## filename_map.json
-Tracks original file paths for reproducibility:
-```
+`filename_map.json` links every converted file to the files it came from:
+
+```json
 {
   "000000.png": {
     "image": "/path/to/original/image.jpg",
     "optic_disc": "/path/to/disc_contour.txt",
     "optic_cup": "/path/to/cup_contour.txt"
-  },
-  "000001.png": {
-    "image": "/path/to/original/image.png",
-    "optic_disc": "/path/to/disc_mask.png",
-    "optic_cup": "/path/to/cup_mask.png"
   }
 }
 ```
 
+The [data format page](https://zrrr1997.github.io/omnimedseg-datasets/format.html) has the full
+description.
 
+## Pipeline
 
----
-
-
-## 🔄 Pipeline Overview
 <p align="center">
   <img src="assets/conversion.svg" alt="Three-layer pipeline" width="100%">
   <br>
-  <em>Figure 5: The Download → Convert → Data pipeline.</em>
+  <em>Download, convert, data.</em>
 </p>
 
-```mermaid
-graph LR
-    A[Dataset URL] --> B[Download]
-    B --> C[Extract]
-    C --> D[Convert]
-    D --> E[Standardized Output]
-    
-    F[Figshare] --> B
-    G[Zenodo] --> B
-    H[TCIA] --> B
-    I[Google Drive] --> B
-```
+Sources include Figshare, Zenodo, TCIA, Google Drive and GitHub. Conversion tools
+(7zip, unrar, dcm2niix, plastimatch) are installed by `scripts/install_tools.sh`.
 
-
-## 📝 Adding a New Dataset
+## Add a dataset
 
 Every dataset is described by a **dataset card**, a small YAML file in
-`src/omnimedseg/cards/<Modality>/<NAME>.yaml`. It is the single source of truth for where the data comes
-from, how it is extracted, and under which license it may be used:
+`src/omnimedseg/cards/<Modality>/<NAME>.yaml`. It is the single record of where the data comes from,
+how it is extracted and under which license it may be used:
 
 ```yaml
 name: HRF
@@ -355,37 +258,39 @@ notes: null
 
 To add a dataset:
 
-1. Add a card `src/omnimedseg/cards/<Modality>/<NAME>.yaml` (copy an existing one)
+1. Add a card `src/omnimedseg/cards/<Modality>/<NAME>.yaml`. Copy an existing one.
 2. Add a converter `src/omnimedseg/converters/<modality>/<name>.py` that defines
-   `convert_<name_in_lowercase>()` (no required arguments). It is found automatically by name;
-   helper functions may use any other name.
-3. Run `pytest -m "not golden"`; it validates all cards and checks that every card has exactly one converter
-4. Make a PR
+   `convert_<name_in_lowercase>()` with no required arguments. It is found by name; helper
+   functions may use any other name.
+3. Run `pytest -m "not golden"`. It validates all cards and checks that every card has exactly one converter.
+4. Open a pull request.
 
 ### Datasets that need a manual download
 
-Some sources can no longer be downloaded automatically (currently: **BUSI**). For these,
-`omnimedseg download BUSI` stops with instructions on where to place the original archive
-(e.g. `datasets/Ultrasound/BUSI/Dataset_BUSI.zip`); once it is there, the same command extracts it and
-`omnimedseg convert BUSI` works as usual. Failed or partial conversions are moved to `converted.failed/` and raw data is
-kept, so nothing has to be downloaded twice.
-If a conversion is killed (closed session, out of memory), a `converted.incomplete` file stays behind: `omnimedseg list` shows
-the dataset as `incomplete`, and the next `convert` or `prepare` converts it again.
+Some sources can no longer be downloaded automatically (currently **BUSI**). For these,
+`omnimedseg download BUSI` stops and says where to put the original archive, for example
+`datasets/Ultrasound/BUSI/Dataset_BUSI.zip`. Once it is there, the same command extracts it and
+`omnimedseg convert BUSI` works as usual.
 
+Failed or partial conversions are moved to `converted.failed/` and the raw data is kept, so nothing
+is downloaded twice. If a conversion is killed (closed session, out of memory), a
+`converted.incomplete` file stays behind: `omnimedseg list` shows the dataset as `incomplete`, and
+the next `convert` or `prepare` converts it again.
 
+## Cite
 
-## 🚀 What's Next?
+If you use OmniMedSeg, cite the [preprint](https://publikationen.bibliothek.kit.edu/1000194202/183125916)
+and the [converted dataset](https://doi.org/10.35097/qkc5m4kzran3g1yc); GitHub's "Cite this repository"
+button gives both from `CITATION.cff`. Cite every dataset you use as well: `omnimedseg cite` writes
+their BibTeX.
 
-### 🧠 Model Training (Coming Soon)
+## License
 
-This dataset converter is the first step in building a comprehensive medical imaging benchmarking platform. **Model training is the next major feature** currently in development, which will include:
-
-- **Unified Training Pipeline** - Train on any dataset with one command
-- **Model Zoo** - A large pool of pre-trained models
-- **Multi-modal Support** - Train on 2D and 3D data
-- **Automatic Evaluation** - Compute standard metrics (Dice, IoU, Sensitivity, Specificity)
-- **Visualization** - Visualize predictions on validation sets
-
+Code: MIT. Each dataset keeps its original license; check `omnimedseg info DATASET` or the original
+source before use, and cite the original publication.
 
 ---
 
+<p align="center">
+  <sub>OmniMedSeg is part of the DFG project OpenMedSeg at Karlsruhe Institute of Technology.</sub>
+</p>
