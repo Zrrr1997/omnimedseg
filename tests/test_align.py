@@ -82,3 +82,66 @@ def test_reoriented_masks_are_reported(tmp_path, capsys):
 
     assert (successful, failed) == (4, 0)
     assert "note: 2 of 4 masks were stored with flipped or swapped axes" in capsys.readouterr().out
+
+
+def _aligned(tmp_path, mask, mask_affine, image_dtype=np.int16):
+    shape = mask.shape
+    las, _ = _las_and_lps(shape)
+    _save(tmp_path / "img.nii.gz", np.full(shape, -1000, image_dtype), las)
+    _save(tmp_path / "mask.nii.gz", mask, las if mask_affine is None else mask_affine)
+    align_label_to_image(str(tmp_path / "img.nii.gz"), str(tmp_path / "mask.nii.gz"), str(tmp_path / "out.nii.gz"))
+    return nib.load(str(tmp_path / "out.nii.gz"))
+
+
+def _mask(shape=(20, 30, 10), value=1):
+    mask = np.zeros(shape, np.uint8)
+    mask[5:8, 2:6, 4:6] = value
+    return mask
+
+
+def test_foreground_is_exactly_one_on_an_integer_scan(tmp_path):
+    # int16 scans used to give the mask their data type, so a foreground of 1 came back as 0.9999999998
+    mask = _mask()
+    out = _aligned(tmp_path, mask, None)
+    assert out.get_data_dtype() == np.uint8
+    assert np.array_equal(out.get_fdata() == 1, mask == 1)
+
+
+def test_foreground_is_exactly_one_after_reorienting(tmp_path):
+    mask = _mask()
+    _, lps = _las_and_lps(mask.shape)
+    out = _aligned(tmp_path, mask, lps)
+    assert out.get_data_dtype() == np.uint8
+    assert set(np.unique(out.get_fdata())) == {0.0, 1.0}
+    assert (out.get_fdata() == 1).sum() == mask.sum()
+
+
+def test_mask_keeps_the_image_geometry(tmp_path):
+    mask = _mask()
+    out = _aligned(tmp_path, mask, np.eye(4))
+    img = nib.load(str(tmp_path / "img.nii.gz"))
+    assert np.allclose(out.affine, img.affine)
+    assert out.header["qform_code"] == img.header["qform_code"]
+    assert out.header["sform_code"] == img.header["sform_code"]
+
+
+def test_already_scaled_mask_is_repaired(tmp_path):
+    # masks converted before the fix hold 0.9999999998: aligning them again gives back 1
+    mask = _mask().astype(np.float64) * 0.9999999997671694
+    out = _aligned(tmp_path, mask, None)
+    assert out.get_data_dtype() == np.uint8
+    assert (out.get_fdata() == 1).sum() == (mask > 0).sum()
+
+
+def test_label_values_above_255_are_kept(tmp_path):
+    mask = _mask().astype(np.int16) * 300
+    out = _aligned(tmp_path, mask, None)
+    assert out.get_data_dtype() == np.int16
+    assert set(np.unique(out.get_fdata())) == {0.0, 300.0}
+
+
+def test_fractional_labels_stay_float(tmp_path):
+    mask = _mask().astype(np.float32) * 0.5
+    out = _aligned(tmp_path, mask, None)
+    assert out.get_data_dtype() == np.float32
+    assert set(np.unique(out.get_fdata())) == {0.0, 0.5}

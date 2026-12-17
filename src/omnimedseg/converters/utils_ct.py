@@ -806,6 +806,27 @@ def reorient_to_image_grid(label_data, label_affine, img):
     return label_data
 
 
+def label_image(label_data, img):
+    """Label on the image grid, stored as integers.
+
+    Taking the image header as is would also take its integer data type and scaling, and an
+    int16 scan then stores a foreground of 1 as 0.9999999998. Only the geometry is taken from
+    the image; labels that are not whole numbers stay float32.
+    """
+    rounded = np.rint(label_data)
+    if label_data.size and not np.allclose(label_data, rounded, rtol=0, atol=1e-3):
+        data = np.asarray(label_data, np.float32)
+    elif not label_data.size or (rounded.min() >= 0 and rounded.max() <= 255):
+        data = rounded.astype(np.uint8)
+    else:
+        data = rounded.astype(np.int16 if np.abs(rounded).max() <= 32767 else np.int32)
+    header = img.header.copy()
+    header.set_data_dtype(data.dtype)
+    out = nib.Nifti1Image(data, img.affine, header)
+    out.header.set_slope_inter(1, 0)
+    return out
+
+
 def align_label_to_image(image_path, label_path, aligned_label_path):
     """
     Align label to image space 
@@ -842,14 +863,13 @@ def align_label_to_image(image_path, label_path, aligned_label_path):
     # Check if resampling is actually needed
     if fixed_label.shape == img.shape and np.allclose(fixed_label.affine, img.affine):
         # Already aligned! Just save the fixed label
-        nib.save(fixed_label, aligned_label_path)
+        nib.save(label_image(label_data, img), aligned_label_path)
     else:
         # Resample needed
         aligned_label = resample_from_to(fixed_label, img, order=0, mode='constant', cval=0)
         
         # Ensure header matches image exactly
-        aligned_label = nib.Nifti1Image(aligned_label.get_fdata(), img.affine, img.header)
-        nib.save(aligned_label, aligned_label_path)
+        nib.save(label_image(aligned_label.get_fdata(), img), aligned_label_path)
     
     
     return image_path, aligned_label_path, reoriented
