@@ -82,8 +82,8 @@ def _discard_interrupted(dataset: str, dataset_dir: str) -> None:
 def _has_raw_files(dataset_dir: str) -> bool:
     """True if ``dataset_dir`` holds at least one non-empty downloaded file (outside pipeline output).
 
-    Note: ``*.part`` files count — gdown leaves complete archives under a ``.part`` name when its
-    output path is a directory (e.g. MSD_SPLEEN), and extraction detects them by content.
+    Note: ``*.part`` files count — older downloads from Google Drive left complete archives under a
+    ``.part`` name (e.g. MSD_SPLEEN), and extraction detects them by content.
     """
     if not os.path.isdir(dataset_dir):
         return False

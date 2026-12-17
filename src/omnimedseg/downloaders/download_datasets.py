@@ -102,7 +102,10 @@ def download_gdown(url, dest_path, name=None):
     try:
         print(f"Downloading {name or os.path.basename(dest_path)} from Google Drive -> {dest_path}")
         if 'folder' not in url:
-            gdown.download(url, output=dest_path, quiet=False, fuzzy=True)
+            # A trailing separator makes gdown save under the file's own name inside dest_path;
+            # without it gdown takes dest_path as the file name and, as that folder exists, moves its
+            # temporary "<name>XXXX.part" file into it unrenamed.
+            gdown.download(url, output=os.path.join(dest_path, ''), quiet=False, fuzzy=True)
         else:
             gdown.download_folder(id=url.split('/')[-1], output=dest_path, quiet=False, use_cookies=False)
 
